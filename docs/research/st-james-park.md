@@ -124,8 +124,17 @@ each block, so the real count can be a little higher. Photos were not copied; on
   camera (92.6 m out, eye 28 m up).
 - Leazes West Corner: lower tier starts 12 rows back (it has no L1 blocks), an inference.
 - Capacity: model 53,317, against the club's 52,719.
-- Not yet matched: East Stand (37 rows tagged, 28 modelled), Gallowgate West Corner back blocks
-  (38 modelled, tags to Y), Milburn L2/L4 lettering, Level 7 seats per row about 15% short.
+- Not yet matched: Milburn L2/L4 lettering, Level 7 seats per row about 15% short.
+
+## Applied to the model: East Stand and Gallowgate West Corner (2026-11-29)
+
+- East Stand: 37 rows (A–F to R, H–M to W). To fit OSM's 29 m depth its rows are 0.76 m deep
+  (an estimate, as in an older stand); its corners use the same rows so they line up.
+- Leazes East Corner back blocks to row S (17).
+- Gallowgate West Corner back blocks B–E stop at row Y (23). The club's map puts The Rooftops
+  (hospitality) at the back of that corner, so the space behind row Y is enclosed and the roof
+  stays level with the Gallowgate End's.
+- Capacity: model 52,681, against the club's 52,719.
 
 ## What this meant for the model (before the blocks were applied)
 

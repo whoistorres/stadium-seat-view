@@ -17,7 +17,7 @@ import type { BlockBand, RoofConfig, StadiumConfig, StandConfig, StandTier, Tier
  *   wrapping their shared corner under one big cantilever roof. East Stand is single-tiered;
  *   Gallowgate End (south) is one bank split by a walkway (see gallowgateProfile). The other
  *   three corners are filled to the same height as the stand next to them.
- * - Capacity: the club gives 52,719 (August 2026); the model has about 53,300 (square corners,
+ * - Capacity: the club gives 52,719 (August 2026); the model has about 52,700 (square corners,
  *   0.5 m seats). It has no executive box levels, media seats or wide stair landings.
  * - Blocks: the club's own block map ("Seating Categories", newcastleunited.com, updated
  *   11 August 2026) gives every block's name and position. Its labels repeat between stands
@@ -107,14 +107,26 @@ const tall = (
   facade: 'glass',
 });
 
-/** Single-tier stands; a corner gets the same cross-section as the stand it continues. */
-const eastProfile = (name: string, front: BlockBand, back: BlockBand): StandConfig => ({
-  name,
-  tiers: [{ id: 1, rows: 28, bands: [front, back] }],
-  roof: { ...lowRoof, cantilever: 22 },
-  shellDepth: 6,
-  facade: 'brick',
-});
+/**
+ * East Stand and its two corners: one tier, two bands of blocks. The East Stand has 37 rows (A-F
+ * to row R, then H-M, the "East Stand Upper", to row W) but OSM gives it only about 29 m from the
+ * front row to the outer wall, so its rows are packed at 0.76 m, as in an older stand (an
+ * estimate). The corners use the same rows, so they line up where they meet the East Stand, with
+ * fewer of them (photo tags), and the outer wall stays 29 m out all along that side.
+ */
+const EAST_ROW_DEPTH = 0.76;
+const EAST_DEPTH = 29;
+const eastProfile = (name: string, front: BlockBand, back: BlockBand): StandConfig => {
+  const rows = front.rows + back.rows;
+  return {
+    name,
+    tiers: [{ id: 1, rows, rowDepth: EAST_ROW_DEPTH, bands: [front, back] }],
+    // Front edge 1 m behind the front row.
+    roof: { ...lowRoof, cantilever: Math.round((rows * EAST_ROW_DEPTH - 1) * 100) / 100 },
+    shellDepth: Math.round((EAST_DEPTH - rows * EAST_ROW_DEPTH) * 100) / 100,
+    facade: 'brick',
+  };
+};
 /*
  * Gallowgate End, checked against two fan photos:
  * - Its seating is split by a walkway, with row lettering restarting at A behind a balcony
@@ -123,16 +135,36 @@ const eastProfile = (name: string, front: BlockBand, back: BlockBand): StandConf
  * - From Leazes Level 7 you look down on top of its roof, which falls towards the pitch: about
  *   18 m at the front edge and below 28 m at the back.
  */
-const gallowgateProfile = (name: string, front: BlockBand[], back: BlockBand[]): StandConfig => ({
-  name,
-  tiers: [
-    { id: 1, rows: 14, rakeDeg: 21, cValue: 0, bands: front },
-    { id: 2, rows: 38, rakeDeg: 24, cValue: 0, setback: 1.2, lift: 1.0, parapet: 1.1, bands: back },
-  ],
-  roof: { ...lowRoof, clearance: 3.5, cantilever: 30, slopeDeg: -8 },
-  shellDepth: 7,
-  facade: 'panels',
-});
+const GALLOWGATE_BACK_ROWS = 38;
+const GALLOWGATE_RAKE = 24;
+const GALLOWGATE_ROOF_SLOPE = -8;
+const tan = (deg: number) => Math.tan((deg * Math.PI) / 180);
+/**
+ * A corner with fewer back rows than the Gallowgate End (`back` adds up to less than 38) keeps
+ * the same outer wall and roof: the space behind its last row is enclosed, as hospitality boxes
+ * would be, and the roof sits higher above that last row and reaches further, by the depth and
+ * height of the missing rows, so it carries on level with the Gallowgate End's.
+ */
+const gallowgateProfile = (name: string, front: BlockBand[], back: BlockBand[]): StandConfig => {
+  const rows = back.reduce((n, b) => n + b.rows, 0);
+  const missing = (GALLOWGATE_BACK_ROWS - rows) * 0.8;
+  const round = (v: number) => Math.round(v * 100) / 100;
+  return {
+    name,
+    tiers: [
+      { id: 1, rows: 14, rakeDeg: 21, cValue: 0, bands: front },
+      { id: 2, rows, rakeDeg: GALLOWGATE_RAKE, cValue: 0, setback: 1.2, lift: 1.0, parapet: 1.1, bands: back },
+    ],
+    roof: {
+      ...lowRoof,
+      clearance: round(3.5 + missing * (tan(GALLOWGATE_RAKE) + tan(GALLOWGATE_ROOF_SLOPE))),
+      cantilever: round(30 - missing),
+      slopeDeg: GALLOWGATE_ROOF_SLOPE,
+    },
+    shellDepth: round(7 + missing),
+    facade: 'panels',
+  };
+};
 
 export const stJamesPark: StadiumConfig = {
   name: "St James' Park (approximate)",
@@ -220,11 +252,11 @@ export const stJamesPark: StadiumConfig = {
       { upper: { rows: 31, setback: -16.2 - 3 * 0.8, lift: 0.1, seatNumbers: { across: 'stand', from: 'right', continueFrom: 'NE' } } },
     ),
     // Leazes East Corner (LEC). Left = East Stand side. The map's H and J sit one behind the
-    // other at the Leazes end. Front blocks lettered AA-MM, the back ones A-R (photo tags).
-    SE: eastProfile('Leazes East Corner', band(12, 'LEC', ['F', 'G', 'H', 'J'], rowLetters(12, { double: true })), band(16, 'LEC', ['A', 'B', 'C', 'D', 'E'])),
-    // Left = Gallowgate end. No G block on the map. Photo tags reach row R in A-F and row W in
-    // H-M ("East Stand Upper"), 37 rows in all: the model's 28-row East Stand is too shallow.
-    S: eastProfile('East Stand', band(12, 'ES', ['F', 'E', 'D', 'C', 'B', 'A']), band(16, 'ES', ['M', 'L', 'K', 'J', 'I', 'H'])),
+    // other at the Leazes end. Front blocks lettered AA-MM, the back ones A-S (photo tags).
+    SE: eastProfile('Leazes East Corner', band(12, 'LEC', ['F', 'G', 'H', 'J'], rowLetters(12, { double: true })), band(17, 'LEC', ['A', 'B', 'C', 'D', 'E'])),
+    // Left = Gallowgate end. No G block on the map. Photo tags: A-F to row R, H-M ("East Stand
+    // Upper") to row W, each lettered from A and numbered from the Leazes end.
+    S: eastProfile('East Stand', band(16, 'ES', ['F', 'E', 'D', 'C', 'B', 'A']), band(21, 'ES', ['M', 'L', 'K', 'J', 'I', 'H'])),
     // Strawberry Corner, the Gallowgate East Corner (GEC). Left = Gallowgate side. Several
     // blocks have safe standing. Back blocks to row U (photo tags).
     SW: eastProfile('Gallowgate East Corner', band(9, 'GEC', ['B', 'A']), band(19, 'GEC', ['F', 'E', 'D', 'C'])),
@@ -237,8 +269,8 @@ export const stJamesPark: StadiumConfig = {
       [band(19, 'GS', ['Q', 'P', 'N', 'M', 'L', 'K']), band(19, 'GS', ['V', 'U', 'T', 'S', 'R'])],
     ),
     // Gallowgate West Corner (GWC). Left = Milburn side. One front block (A, doubled letters)
-    // round the corner, B-E behind the walkway. Photo tags reach row Y in B-E; the model's 38
-    // rows run on past Z.
-    NW: gallowgateProfile('Gallowgate West Corner', [band(14, 'GWC', ['A'], rowLetters(14, { double: true }))], [band(38, 'GWC', ['E', 'D', 'C', 'B'])]),
+    // round the corner, B-E behind the walkway to row Y (photo tags). Behind them, where the
+    // Gallowgate End has 15 more rows, is The Rooftops (hospitality, on the club's map).
+    NW: gallowgateProfile('Gallowgate West Corner', [band(14, 'GWC', ['A'], rowLetters(14, { double: true }))], [band(23, 'GWC', ['E', 'D', 'C', 'B'])]),
   },
 };

@@ -73,7 +73,7 @@ describe.each(Object.keys(stadiumConfigs))('venue %s', (name) => {
 describe('capacity', () => {
   it.each([
     ['default', 54448],
-    ['st-james-park', 53317],
+    ['st-james-park', 52681],
   ])('%s seats %i', (name, seats) => {
     expect(seatCount(generateStadium(stadiumConfigs[name]))).toBe(seats);
   });
@@ -249,6 +249,23 @@ describe("St James' Park blocks (club map, 2026-27)", () => {
     expect(labels('LSL1F').at(-1)).toBe('FF');
     expect(labels('LSL1L')[0]).toBe('GG');
     for (const s of sjp.sections) for (const r of s.rows) expect(r.label, s.id).not.toMatch(/^(I+|O+)$/);
+  });
+
+  it('gives the East Stand and the Gallowgate West Corner the rows fans have tagged', () => {
+    // East Stand: A-F to row R, then H-M (the East Stand Upper) to row W, 37 rows in about 29 m.
+    expect(labels('ESA').at(-1)).toBe('R');
+    expect(labels('ESH').at(-1)).toBe('W');
+    expect(sec('ESH').rowOffset).toBe(16);
+    const east = sjp.shell!.stands.find((s) => s?.side === 'S')!;
+    expect(east.outerD).toBeCloseTo(29, 0);
+    // Gallowgate West Corner: B-E to row Y, not past Z.
+    expect(labels('GWCB').at(-1)).toBe('Y');
+  });
+
+  it('keeps the Gallowgate West Corner roof level with the Gallowgate End', () => {
+    const roof = (side: string) => sjp.shell!.stands.find((s) => s?.side === side)!.roof!;
+    const [corner, end] = [roof('NW'), roof('W')];
+    for (const k of ['innerD', 'outerD', 'innerY', 'outerY'] as const) expect(corner[k], k).toBeCloseTo(end[k], 1);
   });
 
   it('numbers Level 7 in one run from the Milburn Stand round to the Leazes End', () => {
