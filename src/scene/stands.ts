@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { bowlPieces } from '../data/bowlPath';
+import { bowlPieces, pieceLength, PIECE_SIDES } from '../data/bowlPath';
+import { openingEdge } from '../data/openings';
 import { OVERHANG_SLAB, overhangs, overhangY, standOverhangs, WALL_THICKNESS } from '../data/overhang';
 import type { SeatTuple, ShellSpec, StadiumData, StandShell } from '../data/types';
 import { buildApron, FacadeBuilder } from './exterior';
@@ -27,9 +28,26 @@ function simplifyRow(seats: SeatTuple[]): SeatTuple[] {
   return kept;
 }
 
+/** A row's seats split where seats are missing (a gap through the seats), each run in order. */
+function seatRuns(seats: SeatTuple[], spacing: number): SeatTuple[][] {
+  const runs: SeatTuple[][] = [];
+  let run: SeatTuple[] = [];
+  for (const s of seats) {
+    const prev = run[run.length - 1];
+    if (prev && Math.hypot(s[1] - prev[1], s[3] - prev[3]) > spacing * 1.5) {
+      runs.push(run);
+      run = [];
+    }
+    run.push(s);
+  }
+  if (run.length) runs.push(run);
+  return runs;
+}
+
 /**
  * Concrete steps built straight from the seat rows, so they follow whatever seat data is
- * loaded. Each row becomes a tread under the seats plus the riser in front of it.
+ * loaded. Each row becomes a tread under the seats plus the riser in front of it; where seats
+ * are missing for a gap through the stand, the tread stops at the gap's side wall.
  */
 export function buildSteps(data: StadiumData): THREE.Mesh {
   const qb = new QuadBuilder();
@@ -45,29 +63,36 @@ export function buildSteps(data: StadiumData): THREE.Mesh {
       const y = row.seats[0][2];
       const neighbour = section.rows[k > 0 ? k - 1 : Math.min(1, section.rows.length - 1)];
       const rise = Math.max(0.05, Math.abs(y - (neighbour.seats[0]?.[2] ?? y - 0.3)));
-      const pts = simplifyRow(row.seats);
+      const tierRow = (section.rowOffset ?? 0) + k;
+      for (const run of seatRuns(row.seats, spacing)) {
+        const pts = run.length === 1 ? [run[0], run[0]] : simplifyRow(run);
 
-      const edge = pts.map((s, i) => {
-        const fx = Math.sin(s[4]);
-        const fz = Math.cos(s[4]);
-        // Right-hand direction for someone facing the pitch = direction of increasing seat number.
-        const shift = i === 0 ? -extend : i === pts.length - 1 ? extend : 0;
-        const px = s[1] - fz * shift;
-        const pz = s[3] + fx * shift;
-        return {
-          fx,
-          fz,
-          front: [px + fx * inset, y, pz + fz * inset] as V3,
-          back: [px - fx * (depth - inset), y, pz - fz * (depth - inset)] as V3,
-          low: [px + fx * inset, y - rise, pz + fz * inset] as V3,
-        };
-      });
+        const edge = pts.map((s, i) => {
+          const fx = Math.sin(s[4]);
+          const fz = Math.cos(s[4]);
+          // Right-hand direction for someone facing the pitch = direction of increasing seat number.
+          let shift = i === 0 ? -extend : i === pts.length - 1 ? extend : 0;
+          // Stop short at the side wall of a gap through the seats.
+          if (shift && openingEdge(data.shell, section.side, section.tier, tierRow, s[1] - fz * shift, s[3] + fx * shift) < 0) {
+            shift = Math.sign(shift) * Math.max(0, openingEdge(data.shell, section.side, section.tier, tierRow, s[1], s[3]));
+          }
+          const px = s[1] - fz * shift;
+          const pz = s[3] + fx * shift;
+          return {
+            fx,
+            fz,
+            front: [px + fx * inset, y, pz + fz * inset] as V3,
+            back: [px - fx * (depth - inset), y, pz - fz * (depth - inset)] as V3,
+            low: [px + fx * inset, y - rise, pz + fz * inset] as V3,
+          };
+        });
 
-      for (let i = 0; i < edge.length - 1; i++) {
-        const a = edge[i];
-        const b = edge[i + 1];
-        qb.quad(a.front, a.back, b.back, b.front, [0, 1, 0], TREAD);
-        qb.quad(a.low, a.front, b.front, b.low, [(a.fx + b.fx) / 2, 0, (a.fz + b.fz) / 2], RISER);
+        for (let i = 0; i < edge.length - 1; i++) {
+          const a = edge[i];
+          const b = edge[i + 1];
+          qb.quad(a.front, a.back, b.back, b.front, [0, 1, 0], TREAD);
+          qb.quad(a.low, a.front, b.front, b.low, [(a.fx + b.fx) / 2, 0, (a.fz + b.fz) / 2], RISER);
+        }
       }
     });
   }
@@ -144,6 +169,20 @@ export function buildShell(shell: ShellSpec): THREE.Group {
     if (!stand) return;
     const { tiers } = stand;
     const band = (a: RingEdge, b: RingEdge) => pieceBand(shape, piece, a, b);
+    // The first tier's front wall, less the players' tunnel through it.
+    const len = pieceLength(piece, shape, 0);
+    const gaps = (shell.openings ?? [])
+      .filter((o) => o.kind === 'players' && o.side === PIECE_SIDES[pi] && o.tier === tiers[0]?.id)
+      .map((o) => [o.t - o.width / 2 / len, o.t + o.width / 2 / len] as const)
+      .sort((p, q) => p[0] - q[0]);
+    const spans: Array<readonly [number, number]> = [];
+    let from = 0;
+    for (const [g0, g1] of gaps) {
+      if (g0 > from) spans.push([from, g0]);
+      from = Math.max(from, g1);
+    }
+    if (from < 1) spans.push([from, 1]);
+    const frontBand = (a: RingEdge, b: RingEdge) => spans.map((r) => pieceBand(shape, piece, a, b, 16, r));
 
     const overs = standOverhangs(tiers);
     tiers.forEach((tier, i) => {
@@ -154,9 +193,10 @@ export function buildShell(shell: ShellSpec): THREE.Group {
       const baseY = !prev ? 0 : over ? tier.frontY - OVERHANG_SLAB : prev.topY;
       const topY = tier.frontY + tier.parapet;
       const wallD = tier.frontD - WALL_THICKNESS;
-      walls.push(band({ d: wallD, y: baseY }, { d: wallD, y: topY }));
-      walls.push(band({ d: wallD, y: topY }, { d: tier.frontD, y: topY }));
-      walls.push(band({ d: tier.frontD, y: topY }, { d: tier.frontD, y: tier.frontY }));
+      const wallBand = i === 0 ? frontBand : (a: RingEdge, b: RingEdge) => [band(a, b)];
+      walls.push(...wallBand({ d: wallD, y: baseY }, { d: wallD, y: topY }));
+      walls.push(...wallBand({ d: wallD, y: topY }, { d: tier.frontD, y: topY }));
+      walls.push(...wallBand({ d: tier.frontD, y: topY }, { d: tier.frontD, y: tier.frontY }));
       if (prev && o) {
         // The underside rises going back with the tier above.
         const backY = overhangY(o, prev.backD);

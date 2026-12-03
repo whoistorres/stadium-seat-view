@@ -1,4 +1,5 @@
 import { bowlPieces, PIECE_SIDES, pieceLength, pointOnPiece, type Piece } from './bowlPath.ts';
+import { openingHalf, planOpenings } from './openings.ts';
 import { overhangY, standOverhangs, WALL_THICKNESS } from './overhang.ts';
 import type {
   BowlShape,
@@ -22,6 +23,7 @@ import type {
   StandTier,
   TierConfig,
   TierLayout,
+  Vomitories,
 } from './types';
 
 const round = (v: number, places: number) => {
@@ -236,6 +238,18 @@ function checkTiers(cfg: StadiumConfig): void {
     }
   };
   for (const t of cfg.tiers) checkFirst(t.seatNumbers, `tier ${t.id}`);
+  const checkVomitories = (v: Vomitories | null | undefined, rows: number, where: string) => {
+    if (!v) return;
+    if (!Number.isInteger(v.row) || v.row < 2 || v.row >= rows) {
+      throw new Error(`stadiumConfig: ${where} "vomitories.row" must be a whole number from 2 to ${rows - 1}`);
+    }
+    if (v.every !== undefined && (!Number.isInteger(v.every) || v.every < 1)) throw new Error(`stadiumConfig: ${where} "vomitories.every" must be a whole number of at least 1`);
+    if (v.width !== undefined && !(v.width >= 0.9 && v.width <= 6)) throw new Error(`stadiumConfig: ${where} "vomitories.width" must be from 0.9 to 6 m`);
+  };
+  for (const t of cfg.tiers) checkVomitories(t.vomitories, t.rows, `tier ${t.id}`);
+  for (const [side, stand] of Object.entries(cfg.stands ?? {})) {
+    for (const t of stand?.tiers ?? []) checkVomitories(t.vomitories, t.rows ?? cfg.tiers.find((c) => c.id === t.id)?.rows ?? 0, `stand ${side}, tier ${t.id}`);
+  }
   for (const t of cfg.tiers) {
     if (t.seatNumbers?.continueFrom) throw new Error(`stadiumConfig: tier ${t.id} "seatNumbers.continueFrom" belongs on a stand's tier, not in "tiers"`);
   }
@@ -467,6 +481,8 @@ export function generateStadium(cfg: StadiumConfig): StadiumData {
   });
 
   layouts.forEach((ls, pi) => ls && checkOverhangs(ls, pieces[pi].side));
+  // Gaps through the seats (players' tunnel, tunnel mouths): their seats are left out below.
+  const openings = planOpenings(cfg, stands, layouts, pieces, shape);
 
   // Tier by tier, then round the bowl: section numbers run on within a tier and skip
   // pieces that do not have that tier, and sections that have a block name.
@@ -480,6 +496,7 @@ export function generateStadium(cfg: StadiumConfig): StadiumData {
       const t = st.tiers[ti];
       const layout = layouts[pi]![ti];
       const square = piece.kind === 'arc' && !!piece.square;
+      const holes = openings.filter((o) => o.side === piece.side && o.tier === tier.id);
       let rowStart = 0;
       // Bands of blocks front to back; a tier that isn't split is one band.
       for (const band of st.bands[ti]) {
@@ -502,6 +519,10 @@ export function generateStadium(cfg: StadiumConfig): StadiumData {
             const y = layout.rowY[row];
             const total = pieceLength(piece, shape, d);
             const legLength = total / legCount;
+            // Stretches of this row (distance along it) that an opening takes, seats' own width included.
+            const cuts = holes
+              .filter((o) => row >= o.rows[0] && row < o.rows[1])
+              .map((o) => [o.t * total, openingHalf(o) + seatSpacing / 2] as const);
             const seats: SeatTuple[] = [];
             for (const [pl, inLeg, perLeg] of parts) {
               const slice = legLength / perLeg;
@@ -509,7 +530,9 @@ export function generateStadium(cfg: StadiumConfig): StadiumData {
               // Centre the block in its slice; whatever is left over widens the aisles.
               const first = pl * legLength + inLeg * slice + (slice - (n - 1) * seatSpacing) / 2;
               for (let i = 0; i < n; i++) {
-                const p = pointOnPiece(piece, shape, d, (first + i * seatSpacing) / total);
+                const at = first + i * seatSpacing;
+                if (cuts.some(([c, half]) => Math.abs(at - c) < half)) continue;
+                const p = pointOnPiece(piece, shape, d, at / total);
                 const yaw = Math.atan2(-p.nx, -p.nz);
                 seats.push([seats.length + 1, round(p.x, 2), round(y, 2), round(p.z, 2), round(yaw, 4)]);
               }
@@ -578,6 +601,7 @@ export function generateStadium(cfg: StadiumConfig): StadiumData {
   const benches = dugouts(cfg, shell, pieces);
   if (boards.length) shell.scoreboards = boards;
   if (benches.length) shell.dugouts = benches;
+  if (openings.length) shell.openings = openings;
 
   const crowd = cfg.crowd ? checkCrowd(cfg.crowd, sections) : undefined;
 

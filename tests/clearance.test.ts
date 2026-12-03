@@ -3,8 +3,10 @@ import { describe, expect, it } from 'vitest';
 import { stadiumConfigs } from '../src/config/index.ts';
 import { generateStadium } from '../src/data/generateStadium.ts';
 import { buildClearance } from '../src/scene/clearance.ts';
-import { buildAisles } from '../src/scene/aisles.ts';
+import { buildAisles, findAisles } from '../src/scene/aisles.ts';
 import { buildDetails } from '../src/scene/details.ts';
+import { buildOpenings } from '../src/scene/openings.ts';
+import { buildHandrails } from '../src/scene/rails.ts';
 import { buildRoof } from '../src/scene/roof.ts';
 import { buildShell, buildSteps } from '../src/scene/stands.ts';
 
@@ -63,7 +65,7 @@ describe('camera clearance from the built model', () => {
     g.document ??= { createElement: () => ({ getContext: () => new Proxy({}, { get: () => () => {}, set: () => true }) }) };
     const data = generateStadium(stadiumConfigs['st-james-park']);
     const shell = data.shell!;
-    const parts: Array<THREE.Object3D | null> = [buildSteps(data), buildAisles(data), buildShell(shell), buildDetails(shell), buildRoof(shell)?.group ?? null];
+    const parts: Array<THREE.Object3D | null> = [buildSteps(data), buildAisles(data), buildShell(shell), buildDetails(shell), buildOpenings(shell), buildHandrails(data, findAisles(data)), buildRoof(shell)?.group ?? null];
     const built = parts.filter((o): o is THREE.Object3D => !!o);
     const c = buildClearance(built);
     const p = new THREE.Vector3();

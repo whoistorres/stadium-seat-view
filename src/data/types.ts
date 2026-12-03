@@ -36,6 +36,22 @@ export interface TierConfig {
   rowLabels?: RowLabels;
   /** How seats are numbered along each row. Default: 1, 2, 3... from the left in every block. */
   seatNumbers?: SeatNumbering;
+  /** Tunnel mouths coming up through this tier's seats from beneath (vomitories). Omitted = none. */
+  vomitories?: Vomitories | null;
+}
+
+/**
+ * Tunnel mouths (vomitories) in a tier: a passage from beneath the stand that comes up through
+ * the seats, at the aisles between blocks of straight stands. Each takes the seats beside its
+ * aisle from `row` back until the rows behind are high enough to walk under.
+ */
+export interface Vomitories {
+  /** Row the passage comes out at (1 = the front row): its floor is that row's tread. At least 2. */
+  row: number;
+  /** One at every `every`-th aisle between blocks, counted from the left. Default 2. */
+  every?: number;
+  /** Clear width between its side walls, metres. Default 2.2. */
+  width?: number;
 }
 
 export type RowLabels = 'numbers' | 'letters' | string[];
@@ -92,6 +108,8 @@ export interface StandTier extends Partial<TierGeometry> {
   rowLabels?: RowLabels;
   /** Seat numbering in this stand, if it differs from the tier's. */
   seatNumbers?: SeatNumbering;
+  /** Tunnel mouths in this stand's tier, if they differ from the tier's; null for none. */
+  vomitories?: Vomitories | null;
 }
 
 export interface BlockBand {
@@ -210,6 +228,11 @@ export interface StadiumConfig {
     scoreboards?: ScoreboardConfig[];
     /** Touchline the team dugouts are on, either side of the halfway line. Default 'N'; null for none. */
     dugouts?: 'N' | 'S' | null;
+    /**
+     * Players' tunnel at halfway in the stand behind the dugouts: through its front rows, with
+     * an extendable canopy out towards the pitch. Default true when there are dugouts.
+     */
+    playersTunnel?: boolean;
   };
   /**
    * Per-stand overrides. A missing stand uses the stadium-wide values; `null` leaves that
@@ -317,6 +340,31 @@ export interface ShellSpec {
   scoreboards?: ScoreboardSpec[];
   /** Team dugouts by the touchline. Omitted = none. */
   dugouts?: DugoutSpec[];
+  /** Gaps cut through the seats: the players' tunnel and tunnel mouths. Omitted = none. */
+  openings?: OpeningSpec[];
+}
+
+/**
+ * A gap through a tier's rows on a straight stand, with a tunnel mouth in its back wall: the
+ * players' tunnel, or a vomitory coming up through the seats. The seats inside it are not in
+ * `sections`.
+ */
+export interface OpeningSpec {
+  kind: 'players' | 'vomitory';
+  side: Side;
+  tier: TierId;
+  /** Fraction along the stand (its piece of the bowl path) of the centre line. */
+  t: number;
+  /** Clear width between the side walls, metres. */
+  width: number;
+  /** Rows of the tier it takes, counted from 0 at the tier's front: rows[0] up to, not including, rows[1]. */
+  rows: [number, number];
+  /** Floor height: pitch level for the players' tunnel, else the tread of rows[0]. */
+  floorY: number;
+  /** Height of the tunnel mouth in the back wall. */
+  doorHeight: number;
+  /** Players' tunnel only: how far its extendable canopy reaches out from the stand, metres. */
+  canopy?: number;
 }
 
 /** A box standing at (x, y, z), rotated by yaw about Y so its local +Z faces the pitch. */

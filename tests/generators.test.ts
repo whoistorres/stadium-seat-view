@@ -72,8 +72,8 @@ describe.each(Object.keys(stadiumConfigs))('venue %s', (name) => {
 
 describe('capacity', () => {
   it.each([
-    ['default', 54448],
-    ['st-james-park', 52681],
+    ['default', 54244],
+    ['st-james-park', 52645],
   ])('%s seats %i', (name, seats) => {
     expect(seatCount(generateStadium(stadiumConfigs[name]))).toBe(seats);
   });

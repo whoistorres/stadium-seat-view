@@ -40,8 +40,8 @@ export interface RingEdge {
 }
 
 /** Points along one piece at offset d, ends included. Same count for every d, so two can be stitched. */
-function piecePoints(shape: BowlShape, piece: Piece, d: number, arcSegments: number): PathPoint[] {
-  return pieceSamples(piece, arcSegments).map((t) => pointOnPiece(piece, shape, d, t));
+function piecePoints(shape: BowlShape, piece: Piece, d: number, arcSegments: number, range: readonly [number, number] = [0, 1]): PathPoint[] {
+  return pieceSamples(piece, arcSegments).map((t) => pointOnPiece(piece, shape, d, range[0] + t * (range[1] - range[0])));
 }
 
 /**
@@ -49,9 +49,17 @@ function piecePoints(shape: BowlShape, piece: Piece, d: number, arcSegments: num
  * (b - a) x pathDirection: bottom->top faces the pitch, inner->outer faces up, outer->inner
  * faces down, top->bottom faces out.
  */
-export function pieceBand(shape: BowlShape, piece: Piece, a: RingEdge, b: RingEdge, arcSegments = 16): THREE.BufferGeometry {
-  const pa = piecePoints(shape, piece, a.d, arcSegments);
-  const pb = piecePoints(shape, piece, b.d, arcSegments);
+export function pieceBand(
+  shape: BowlShape,
+  piece: Piece,
+  a: RingEdge,
+  b: RingEdge,
+  arcSegments = 16,
+  /** Part of the piece to cover, as fractions along it. */
+  range: readonly [number, number] = [0, 1],
+): THREE.BufferGeometry {
+  const pa = piecePoints(shape, piece, a.d, arcSegments, range);
+  const pb = piecePoints(shape, piece, b.d, arcSegments, range);
   const n = pa.length;
   const pos = new Float32Array(n * 6);
   for (let i = 0; i < n; i++) pos.set([pa[i].x, a.y, pa[i].z, pb[i].x, b.y, pb[i].z], i * 6);

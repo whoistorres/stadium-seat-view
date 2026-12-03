@@ -134,7 +134,7 @@ each block, so the real count can be a little higher. Photos were not copied; on
 - Gallowgate West Corner back blocks B–E stop at row Y (23). The club's map puts The Rooftops
   (hospitality) at the back of that corner, so the space behind row Y is enclosed and the roof
   stays level with the Gallowgate End's.
-- Capacity: model 52,681, against the club's 52,719.
+- Capacity: model 52,681, against the club's 52,719. (52,645 once the players' tunnel took 36 seats at the Milburn halfway, on 2026-12-02.)
 
 ## What this meant for the model (before the blocks were applied)
 

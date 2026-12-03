@@ -16,9 +16,9 @@ The generator is driven by a config file per venue. Each stand can have its own 
 |---|---|
 | Stack | Vite 8, TypeScript 7, Three.js 0.187. Plain DOM/CSS UI. No backend, no other runtime libraries |
 | Size | About 4,800 lines of TypeScript plus one stylesheet |
-| Default stadium | 120 sections (101–140, 201–240, 301–340), 54,448 seats, cantilevered roof |
-| Venues | `default`, `four-stands` (example of mixed stands), `st-james-park` (approximate, 52,681 seats) |
-| Tickets | 4 price categories, 34,963 seats sold (64%), deterministic mock data |
+| Default stadium | 120 sections (101–140, 201–240, 301–340), 54,244 seats, cantilevered roof |
+| Venues | `default`, `four-stands` (example of mixed stands), `st-james-park` (approximate, 52,645 seats) |
+| Tickets | 4 price categories, 34,824 seats sold (64%), deterministic mock data |
 | Output | Static site (`dist/`), about 670 KB of JavaScript (174 KB compressed) plus 1.9 MB of JSON data |
 | Repository | https://github.com/whoistorres/stadium-seat-view (MIT licence; the St James' Park config is under the ODbL, see that file) |
 
@@ -86,7 +86,7 @@ A specific seat can be linked directly, for example `http://localhost:5173/#S-32
 - **Sightline-designed rake:** each row's step height is calculated from a target sightline clearance, so the steps get slightly steeper towards the back. Rakes are about 24°→31° (lower), 31°→32° (middle) and 34°→35° (upper), capped at 35°.
 - **Roof:** a cantilevered ring reaching 30 m in over the seats, with girders and a row of floodlight fixtures. It clips the top of the view from upper rows.
 - **Building:** generic walls between tiers, walkways, a back wall and an outer facade.
-- **Seats:** 54,448 of them, drawn as one instanced mesh per section. Each chair is 10 triangles up close and 4 far away.
+- **Seats:** 54,244 of them, drawn as one instanced mesh per section. Each chair is 10 triangles up close and 4 far away.
 
 ### Venue configs
 - **Per-stand overrides:** the bowl has eight pieces (four sides, four corners). Each can have its own tiers and rows, sections, roof (or none), concourse depth and distance from the pitch, or be left empty.
@@ -157,6 +157,9 @@ A specific seat can be linked directly, for example `http://localhost:5173/#S-32
   - Aisle stairs between neighbouring sections, two steps per row with yellow nosings, found from the seat rows.
   - Tunnel mouths at the top of each aisle where the wall there is tall enough: under an overhanging tier, in the front wall of a tier above a walkway, or in the back wall of the top tier.
   - Scoreboards on the front of a stand's roof (or its back wall), showing a lit generic scoreline by day and night. St James' Park has three, for 2026–27: Gallowgate End (confirmed in the club's Fan Advisory Board minutes), Strawberry Corner and Leazes End (press reports of the same meeting). Positions along each stand and sizes are placeholders.
+  - Handrails down the middle of aisles steeper than 25° (UK Green Guide practice), a metre high, in stretches of four rows with a row open between them to step into the rows.
+  - Vomitories: tunnel mouths coming up through the lower tier at every other aisle of the straight stands, from row 9. The aisle stairs stop at the mouth's front and start again behind it; it has a floor level with its first row, side walls stepping up with the rows, a dark mouth in the back wall and guard rails along the walls. The rows above the mouth clear it by 2.55 m. Seats they take are left out (204 in the default stadium, with the players' tunnel).
+  - Players' tunnel at halfway in the stand behind the dugouts, through the front rows until the rows above clear it, with an extendable white canopy out to a metre short of the touchline (at most 6 m); the advertising boards stop for it. At St James' Park it comes out of the Milburn Stand between L1F and L1D, where the club's map has no L1E (36 seats left out).
   - Team dugouts by the halfway line with clear canopies, backing onto the advertising boards (which stop either side of them). The seat card says when a dugout hides part of the near touchline.
 
 ### Quality and performance
@@ -201,6 +204,7 @@ src/
     generateStadium.ts         config -> StadiumData (pure, deterministic; sightline-designed rake)
     generateTickets.ts         StadiumData -> TicketData (seeded mock)
     bowlPath.ts                bowl geometry (round or square corners), shared by generator and renderer
+    openings.ts                where the players' tunnel and vomitories cut through the seats
     overhang.ts                where a tier hangs over the one below; shared by generator, renderer, camera
     viewNotes.ts               per-seat view notes for the seat card: clearance, cover, distances, dugouts
     loadData.ts                load + validate stadium.json; seat indexing; neighbour search
@@ -211,7 +215,8 @@ src/
   interaction/                 Picking (section proxies + seat raycast), pointer, keyboard
   scene/                       Pitch, stands, seats, roof, crowd, labels, lighting, quality;
                                aisles.ts (stairs, tunnel mouths), details.ts (scoreboards, dugouts),
-                               clearance.ts (how low the free camera may go, from the built meshes)
+                               clearance.ts (how low the free camera may go, from the built meshes),
+                               openings.ts (players' tunnel, vomitories), rails.ts (handrails)
   ui/                          Panel, legend/filters, overlay, tooltip, HUD, styles
 tests/                         Vitest: generators, tickets, adaptive resolution (simulated GPU)
 .github/workflows/ci.yml       Type check, tests, build and a public/data check on every push and PR
@@ -302,6 +307,7 @@ After the six phases the project went under git and onto GitHub, and work moved 
 | 2026-11-26 | St James' Park rows and seat numbers re-fit | 362 fan photos on A View From My Seat, tagged with block, row and seat, gave real row letters (no I or O; doubled at the front of the lowest levels), the corner prefixes (LWC, LEC, GEC, GWC) and seat numbers running right to left along each band, Level 7 in one run round the Milburn–Leazes corner. They also showed the model's Milburn/Leazes tiers were the wrong depth: Level 7 is about 28 rows (31 in the Leazes End), not 46, and the lower tier about 51, not 32. With the bands in place, the Leazes Level 7 photo's row F had drifted 5 m too high. The re-fit puts real L7 row F back where the photo was taken, which needs Level 7 to hang about 16 m out over the lower tier. With the old flat underside that left no headroom for a lower tier with useful sightlines, so overhang undersides now rise with the tier above, as real ones do. The lower tier's sightline target dropped to 20 mm so the seats under Level 7 keep the far side of the pitch. The council's planning portal could not be reached for the overhang (its old address no longer exists and its servers didn't answer). Camera flights found a stray tunnel mouth where the Leazes lower tier meets the Leazes East Corner: their rows happen to sit at the same heights for a while, so an aisle was built across the join; aisles between two stands now need matching rows all the way up |
 | 2026-11-29 | St James' Park East Stand and Gallowgate West Corner rows | The East Stand gets its 37 tagged rows (A–F to row R, then the "East Stand Upper" H–M to row W) instead of 28. OSM leaves only about 29 m from its front row to the outer wall, so its rows (and its corners', so they line up) are 0.76 m deep, as in an older stand; its roof is lengthened to cover them. The Leazes East Corner's back blocks go to row S. The Gallowgate West Corner's back blocks stop at row Y (23 rows, not 38): behind them the club's map has The Rooftops hospitality, so the corner keeps the Gallowgate End's outer wall and its roof carries on level with the Gallowgate End's. Capacity 52,681, 38 under the club's 52,719 |
 | 2026-12-02 | Camera clearance from the built model | How low the free camera may go (orbiting and on flights) is now worked out from the meshes themselves instead of each stand's cross-section: every triangle's highest point on a 0.5 m grid, 3 m above that, kept 1 m from the side of anything and sloping off at 3 m per metre. The old clearance was never inside the building, but at St James' Park it let the camera sit up to 2.7 m below a roof edge or rib less than a metre away. It also needed a shell, so a venue's own loaded model wasn't covered; now any meshes can be passed in. `src/data/envelope.ts` removed. Also removed the refresh-rate item from the roadmap (done on 2026-11-26) |
+| 2026-12-02 | Handrails, vomitories and a players' tunnel | Handrails down aisles steeper than 25°. Tunnel mouths coming up through a tier's seats (`vomitories` on a tier: from row 9 of the default lower tier, at every other aisle of the straight stands), with walls, guard rails and a dark mouth; the aisle stairs stop at them and carry on behind. A players' tunnel at halfway behind the dugouts with an extendable canopy (`details.playersTunnel`, on by default); the ad boards stop for it. Seats the openings take are left out of the data: default 54,448 → 54,244, St James' Park 52,681 → 52,645 |
 
 Mid-project the files moved from a temporary workspace into `C:\Users\berni\stadium project`. The stylesheet had to be copied across by hand, and the dev server had to be started from the new folder by hand because the preview tool kept using the old one.
 
@@ -321,12 +327,20 @@ Mid-project the files moved from a temporary workspace into `C:\Users\berni\stad
 - **Clearance from the real triangles (St James' Park):** the old clearance, worked out from each stand's cross-section, was never below the building, but at 958 points of a 0.5 m grid it was within 1 m sideways of something higher: up to 2.7 m below a roof front edge or rib right next to the camera, close enough for the 1 m near plane to cut into it. The clearance built from the meshes has none: every grid point is at least 2.87 m above everything within 1 m. It takes 50–100 ms to build at load. Tests check made-up shapes (a block, a slab overhead, instanced copies) and every vertex of the St James' Park model, and its surroundings 0.9 m out.
 - **Flights after the change:** 1,980 flights in and out of every St James' Park section (front, middle and back row, both end seats), 142,560 frame steps, raycast against the real triangles: 0 hits.
 
+### Handrails, vomitories and the players' tunnel
+- **No seat inside a gap:** every seat in every row the openings cut is outside the opening and its walls; every row keeps seats (test).
+- **Headroom:** the row behind each mouth is at least 2.55 m above a vomitory's floor and 2.95 m above the players' tunnel's; a vomitory too far back for that is refused with a message (tests).
+- **Aisles:** the stairs stop at each of the default stadium's 7 vomitories after 8 rows and start again behind it; only the run reaching the top gets the tunnel mouth at the top (test).
+- **Handrails:** only aisles steeper than 25° get them; no rail top more than 1.1 m above the highest tread (tests, four-stands venue, which has both kinds).
+- **Camera clearance** is built with the new walls, rails and canopy included; the St James' Park vertex check still finds every point at least 2.5 m under the clearance. Flights were not re-run for this change.
+- **Looked at:** the players' tunnel in both the default stadium and St James' Park (between the dugouts, boards stopping for the canopy), a vomitory from the pitch, and the seat view from beside one; no console errors.
+
 ### St James' Park
 - **Photo fits:** camera position and angles fitted to pitch-marking pixels in fan photos.
   - Leazes Level 7 row F: the photo fit put the camera 92.6 m from the centre spot, eye 27.94 m up. Real L7 row F is the 14th row of Level 7 (behind 3 L6 and 5 LL7 rows); the model puts it at 92.6 m, eye 28.06 m.
   - Gallowgate roof front edge: within 1 px of the photo.
   - Gallowgate block GS-Q row A: fits a model seat in the Gallowgate–Milburn corner to 3.6 px (27.9 px before the square corners).
-- **Capacity:** model 52,681; the club gives 52,719 (August 2026). The model has no executive box levels or media seats, and its square corners hold a few more seats than the real rounded ones.
+- **Capacity:** model 52,645; the club gives 52,719 (August 2026). The model has no executive box levels or media seats, and its square corners hold a few more seats than the real rounded ones.
 - **Blocks:** every block on the club's map is present once, in the map's order; tests pin the Milburn lower order (no L1E at the tunnel), the away end and the singing section beside it.
 - **Rows and seat numbers (fan photo tags):** each band has the rows the tags show, where the stand's shape allows, and tests pin the lettering (no I or O; Leazes L1 running on from FF to GG). Model seat numbers land close to the tags in most blocks: Leazes L1F 96–114 (tag 113), L2Q 65–80 (tags 72–91), Milburn L1D 73–96 (tags 75–91), Leazes West Corner L7E 299–388 (tags 339–398). Along Level 7 the model runs about 15% short by the Leazes End (L7M 429–447 at row F against tags of 532–566), because it fits fewer seats in each row than the real stand.
 - **Level 7 height:** a fan in LS-L7H counts 186 steps up to row W, roughly 33–35 m; the model's row W is 35.3 m above the pitch (the old 46-row tier put it about 46 m up).
@@ -473,8 +487,6 @@ rather than selling a standalone viewer to top clubs.
 4. Commission an outside accessibility audit and screen-reader testing.
 5. Add privacy-respecting analytics (seat previews leading to purchases) to support an A/B test.
 
-**Quality improvements**
-- Handrails, a players' tunnel, and lower-tier tunnel mouths that come up through the seats.
 
 ---
 

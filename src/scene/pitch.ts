@@ -1,6 +1,7 @@
 import * as THREE from 'three';
-import { ringPoints } from '../data/bowlPath';
-import type { BowlShape, DugoutSpec, StadiumData } from '../data/types';
+import { bowlPieces, PIECE_SIDES, pointOnPiece, ringPoints } from '../data/bowlPath';
+import { openingHalf } from '../data/openings';
+import type { BowlShape, ShellSpec, StadiumData } from '../data/types';
 import { QuadBuilder, type V3 } from './geo';
 
 const LINE = 0.12;
@@ -178,11 +179,29 @@ function boardTexture(): THREE.CanvasTexture {
   return tex;
 }
 
-/** Splits a touchline board run [x0, x1] around the dugouts on that side (with 1 m to spare). */
-function touchlineRuns(x0: number, x1: number, z: number, dugouts: readonly DugoutSpec[]) {
-  const gaps = dugouts
+/** Something the touchline boards stop for: centred on x, on the side of the pitch z is on. */
+interface BoardGap {
+  x: number;
+  z: number;
+  half: number;
+}
+
+/** The dugouts (with 1 m to spare) and the players' tunnel canopy (half a metre). */
+function boardGaps(shell: ShellSpec | null | undefined): BoardGap[] {
+  const gaps: BoardGap[] = (shell?.dugouts ?? []).map((d) => ({ x: d.x, z: d.z, half: d.length / 2 + 1 }));
+  for (const o of shell?.openings ?? []) {
+    if (o.kind !== 'players' || !o.canopy) continue;
+    const p = pointOnPiece(bowlPieces(shell!.shape)[PIECE_SIDES.indexOf(o.side)], shell!.shape, 0, o.t);
+    gaps.push({ x: p.x, z: p.z, half: openingHalf(o) + 0.5 });
+  }
+  return gaps;
+}
+
+/** Splits a touchline board run [x0, x1] around whatever stands in its way on that side. */
+function touchlineRuns(x0: number, x1: number, z: number, stops: readonly BoardGap[]) {
+  const gaps = stops
     .filter((d) => Math.sign(d.z) === Math.sign(z))
-    .map((d) => [d.x - d.length / 2 - 1, d.x + d.length / 2 + 1] as const)
+    .map((d) => [d.x - d.half, d.x + d.half] as const)
     .sort((a, b) => a[0] - b[0]);
   const out: Array<{ len: number; x: number; z: number; rot: number }> = [];
   let from = x0;
@@ -194,7 +213,7 @@ function touchlineRuns(x0: number, x1: number, z: number, dugouts: readonly Dugo
   return out;
 }
 
-function adBoards(length: number, width: number, dugouts: readonly DugoutSpec[]): THREE.Group {
+function adBoards(length: number, width: number, dugouts: readonly BoardGap[]): THREE.Group {
   const g = new THREE.Group();
   g.name = 'ad-boards';
   const height = 0.9;
@@ -278,6 +297,6 @@ export function buildPitch(data: StadiumData, maxAnisotropy: number): THREE.Grou
   lines.name = 'markings';
   group.add(lines);
 
-  group.add(goal(-1, length / 2), goal(1, length / 2), adBoards(length, width, data.shell?.dugouts ?? []));
+  group.add(goal(-1, length / 2), goal(1, length / 2), adBoards(length, width, boardGaps(data.shell)));
   return group;
 }

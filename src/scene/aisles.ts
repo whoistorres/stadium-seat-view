@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { offsetAt, PIECE_SIDES } from '../data/bowlPath';
+import { openingEdge } from '../data/openings';
 import { overhangs, overhangY, standOverhangs, WALL_THICKNESS } from '../data/overhang';
 import type { SeatTuple, Section, StadiumData } from '../data/types';
 import { QuadBuilder, type V3 } from './geo';
@@ -33,6 +34,8 @@ export interface Aisle {
   section: Section;
   /** Front row first. */
   points: AislePoint[];
+  /** False when the run ends at a gap through the seats (a vomitory) rather than at the top. */
+  top: boolean;
 }
 
 function angleDiff(a: number, b: number): number {
@@ -55,12 +58,20 @@ export function findAisles(data: StadiumData): Aisle[] {
   for (const a of data.sections) {
     for (const b of data.sections) {
       if (a === b || a.tier !== b.tier || a.rows.length === 0 || b.rows.length === 0) continue;
-      const points: AislePoint[] = [];
+      const runs: AislePoint[][] = [[]];
+      let points = runs[0];
+      let done = 0;
       const rows = Math.min(a.rows.length, b.rows.length);
-      for (let k = 0; k < rows; k++) {
+      for (let k = 0; k < rows; k++, done++) {
         const l: SeatTuple | undefined = a.rows[k].seats[a.rows[k].seats.length - 1];
         const r: SeatTuple | undefined = b.rows[k].seats[0];
         if (!l || !r || Math.abs(l[2] - r[2]) > 0.05 || angleDiff(l[4], r[4]) > 0.35) break;
+        // A gap through the seats on the aisle (a vomitory): the stairs stop at its front and
+        // start again behind it.
+        if (openingEdge(data.shell, a.side, a.tier, (a.rowOffset ?? 0) + k, (l[1] + r[1]) / 2, (l[3] + r[3]) / 2) < 0) {
+          if (points.length) runs.push((points = []));
+          continue;
+        }
         const gap = Math.hypot(r[1] - l[1], r[3] - l[3]);
         // b must start to the right of a's row end: right = (-fz, fx) for facing (fx, fz).
         const right = (r[1] - l[1]) * -Math.cos(l[4]) + (r[3] - l[3]) * Math.sin(l[4]);
@@ -79,8 +90,10 @@ export function findAisles(data: StadiumData): Aisle[] {
       }
       // Across two stands, only where they share a cross-section all the way up: rows that
       // merely happen to sit at the same heights for a while are not an aisle.
-      if (a.side !== b.side && points.length < rows) continue;
-      if (points.length > 1) out.push({ section: a, points });
+      if (a.side !== b.side && done < rows) continue;
+      runs.forEach((run, i) => {
+        if (run.length > 1) out.push({ section: a, points: run, top: i === runs.length - 1 });
+      });
     }
   }
   return out;
@@ -103,7 +116,7 @@ export function buildAisles(data: StadiumData): THREE.Mesh | null {
   const inset = data.seat.inset;
   const up: V3 = [0, 1, 0];
 
-  for (const { section, points } of aisles) {
+  for (const { section, points, top } of aisles) {
     const depth = section.rowDepth;
     points.forEach((p, k) => {
       const w = p.half;
@@ -128,7 +141,7 @@ export function buildAisles(data: StadiumData): THREE.Mesh | null {
       const sy = mid + 0.004;
       qb.quad(at(p, front, -w, sy), at(p, front, w, sy), at(p, front - 0.07, w, sy), at(p, front - 0.07, -w, sy), up, NOSING);
     });
-    addTunnelMouth(qb, data, section, points[points.length - 1]);
+    if (top) addTunnelMouth(qb, data, section, points[points.length - 1]);
   }
 
   const mesh = new THREE.Mesh(qb.build(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92 }));

@@ -15,8 +15,10 @@ import { AdaptiveResolution, applyQuality, defaultQuality } from './scene/qualit
 import { buildRoof } from './scene/roof';
 import { createScene } from './scene/sceneSetup';
 import { SeatLayer } from './scene/seats';
-import { buildAisles } from './scene/aisles';
+import { buildAisles, findAisles } from './scene/aisles';
 import { buildDetails } from './scene/details';
+import { buildOpenings } from './scene/openings';
+import { buildHandrails } from './scene/rails';
 import { buildShell, buildSteps } from './scene/stands';
 import { buildClearance } from './scene/clearance';
 import { TicketColors } from './scene/ticketColors';
@@ -102,14 +104,18 @@ async function boot(): Promise<void> {
   ctx.scene.add(pitch, steps);
   const aisles = buildAisles(stadium.data);
   if (aisles) ctx.scene.add(aisles);
+  const handrails = buildHandrails(stadium.data, findAisles(stadium.data));
+  if (handrails) ctx.scene.add(handrails);
   const shell = stadium.data.shell ? buildShell(stadium.data.shell) : null;
   const roof = stadium.data.shell ? buildRoof(stadium.data.shell) : null;
   if (shell) ctx.scene.add(shell);
   const details = stadium.data.shell ? buildDetails(stadium.data.shell) : null;
   if (details) ctx.scene.add(details);
+  const openings = stadium.data.shell ? buildOpenings(stadium.data.shell) : null;
+  if (openings) ctx.scene.add(openings);
   if (roof) ctx.scene.add(roof.group);
   // Everything built that the free camera must stay out of (seats and crowd sit within the margin).
-  const built: Array<THREE.Object3D | null | undefined> = [steps, aisles, shell, details, roof?.group];
+  const built: Array<THREE.Object3D | null | undefined> = [steps, aisles, handrails, shell, details, openings, roof?.group];
   const clearance = buildClearance(built.filter((o): o is THREE.Object3D => !!o));
 
   const boards: THREE.MeshStandardMaterial[] = [];
@@ -137,7 +143,7 @@ async function boot(): Promise<void> {
   });
   const cameraController = new CameraController(ctx.camera, ctx.renderer.domElement, stadium, clearance);
   const actions = createActions(store, cameraController, stadium);
-  const occluders = [shell, roof?.group].filter((o): o is THREE.Group => !!o);
+  const occluders = [shell, openings, roof?.group].filter((o): o is THREE.Group => !!o);
   const picker = new Picker(stadium, seats, ctx.camera, occluders);
   const tooltip = new Tooltip(el('tooltip'), ctx.container.parentElement!);
   const pointer = new PointerInput(ctx.renderer.domElement, stadium, store, tickets, picker, cameraController, actions, tooltip);

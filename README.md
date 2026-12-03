@@ -2,12 +2,12 @@
 
 An interactive 3D soccer stadium where fans can preview the view from any seat before buying a ticket.
 
-- Procedural three-tier bowl: 120 sections (101–140, 201–240, 301–340), 54,448 seats, cantilevered roof
+- Procedural three-tier bowl: 120 sections (101–140, 201–240, 301–340), 54,244 seats, cantilevered roof
 - Rows are raked from a sightline target, so every seat sees the near touchline over the heads in front
 - Orbit overview → click a section → click a seat → animated fly-in to a first-person seat view
 - Mock ticketing: four price zones with per-seat prices, sold seats, category and price filters, "Select seat"
 - Day / evening lighting, crowd on sold seats in team colours (with an away end), Low / High quality, desktop and mobile layouts
-- Stadium details: aisle stairs leading up to tunnel mouths, scoreboards, team dugouts
+- Stadium details: aisle stairs leading up to tunnel mouths, handrails down steep aisles, tunnel mouths (vomitories) coming up through the lower tier, a players' tunnel with its canopy, scoreboards, team dugouts
 
 Stack: Vite + TypeScript + Three.js. Plain DOM/CSS for the UI, no other runtime libraries, no backend.
 
@@ -74,6 +74,7 @@ src/
     generateStadium.ts         config -> StadiumData (pure, deterministic, no three.js)
     generateTickets.ts         StadiumData -> mock TicketData (seeded)
     bowlPath.ts                bowl geometry (round or square corners) shared by generator and renderer
+    openings.ts                where the players' tunnel and vomitories cut through the seats
     loadData.ts                fetch + validate stadium.json, seat indexing, neighbour search
     tickets.ts                 fetch + validate tickets.json, availability lookups
     seatId.ts                  "S-214-R12-N07" format/parse
@@ -81,7 +82,8 @@ src/
   camera/cameraController.ts   Orbit mode, seat view, animated flights
   interaction/                 Picking (section proxies + seat raycast), pointer, keyboard
   scene/                       Pitch, stands, seats, roof, crowd, labels, lighting, quality;
-                               clearance.ts (how low the free camera may go, from the built meshes)
+                               clearance.ts (how low the free camera may go, from the built meshes),
+                               openings.ts (players' tunnel, vomitories), rails.ts (handrails)
   ui/                          Panel, legend/filters, overlay, tooltip, HUD, styles
 ```
 
@@ -100,7 +102,8 @@ src/
 | `bowl.aisleWidth` | Minimum stair aisle between sections |
 | `bowl.seatInset` | Seat position measured back from the front edge of its step |
 | `bowl.sectionsPerZone` | Sections per sideline, end and corner, per tier |
-| `tiers[]` | One entry per tier, any number of them: `id` (rising front to back), `name`, `firstSection` (101, 201…), `rows`, `rowDepth`, `rakeDeg` (minimum rake), `cValue` (sightline target in mm, optional), `setback` (walkway in front; negative hangs this tier out over the back rows of the tier below, with an underside that starts 1 m under its first tread and rises going back at the rake of its first rows; it must clear every row beneath it by 2.4 m), `lift` (height of its first tread above the back row of the tier below; may be negative for a tier hanging out over a tall one), `parapet`, `rowLabels` (optional: `'numbers'` by default, `'letters'` for A–Z then AA, BB…, or an array with every row's label, e.g. to skip I and O), `seatNumbers` (optional, see *Seat numbers*) |
+| `tiers[]` | One entry per tier, any number of them: `id` (rising front to back), `name`, `firstSection` (101, 201…), `rows`, `rowDepth`, `rakeDeg` (minimum rake), `cValue` (sightline target in mm, optional), `setback` (walkway in front; negative hangs this tier out over the back rows of the tier below, with an underside that starts 1 m under its first tread and rises going back at the rake of its first rows; it must clear every row beneath it by 2.4 m), `lift` (height of its first tread above the back row of the tier below; may be negative for a tier hanging out over a tall one), `parapet`, `rowLabels` (optional: `'numbers'` by default, `'letters'` for A–Z then AA, BB…, or an array with every row's label, e.g. to skip I and O), `seatNumbers` (optional, see *Seat numbers*), `vomitories` (optional, see below) |
+| `tiers[].vomitories` | Tunnel mouths coming up through this tier's seats from beneath, on the straight stands only: `{ row, every?, width? }`. `row` is the first row the mouth takes (2 or more); it runs back until the rows above clear a 2.2 m mouth with a slab over it, and the config is refused if the tier runs out of rows first. One at every `every`-th aisle (default 2), `width` metres wide between its walls (default 2.2). The seats it takes are left out, so capacity drops. Omit or `null` for none. The default stadium has them from row 9 of the lower tier |
 | `roof` | `enabled`, `clearance` above the top row, `cantilever` reach, `slopeDeg` (negative = falls towards the pitch), `thickness` |
 | `shellDepth` | Concourse/facade depth behind the top tier |
 | `eyeHeight` | Seat-view camera height above the step the seat stands on (1.2 m) |
@@ -109,6 +112,7 @@ src/
 | `details.scoreboards` | Big screens, each `{ stand, at?, width?, height? }`: the stand it stands on (on the front of its roof, or on its back wall without one), position along it from `0` (left end, as seen sitting in it facing the pitch) to `1` (default `0.5`), and screen size (default 14 × 6 m). Default: one in the middle of each end stand (`E`, `W`); `[]` for none |
 | `crowd` | Team colours on the crowd: `home` and `away` lists of kits, each `'#c8102e'` (one colour) or `'#111111/#f2f2f2'` (vertical stripes); list a kit more than once to make it more common. `awaySections` names the away end's sections. About 6 in 10 fans wear a shirt, the rest a dark coat. Omit for a generic mix of colours |
 | `details.dugouts` | Touchline the two team dugouts are on, either side of the halfway line: `'N'` (default), `'S'` or `null` for none. They back onto the advertising boards and are left out if there isn't room |
+| `details.playersTunnel` | Players' tunnel at halfway in the stand behind the dugouts, through its first tier's front rows (until the rows above clear a 2.6 m tunnel), with an extendable canopy out towards the touchline. Default `true` when there are dugouts on a straight stand; `false` for none. The seats it takes are left out |
 | `stands` | Optional per-stand overrides, see below |
 
 **Per-stand overrides.** The bowl has eight pieces: sidelines `N`, `S`, ends `E`, `W` and corners `NE`, `NW`, `SE`, `SW`. By default every piece gets every tier, the stadium-wide roof and `sectionsPerZone`. `stands` changes that piece by piece:
@@ -126,7 +130,7 @@ stands: {
 | Field | Meaning |
 |---|---|
 | `name` | Display name, e.g. "Milburn Stand". The UI shows it instead of "Sideline, North" |
-| `tiers` | Tiers in this stand, front to back. Each names a stadium-wide tier by `id` and may change `rows`, `rowDepth`, `rakeDeg`, `cValue`, `setback`, `lift`, `parapet`, `rowLabels`, `seatNumbers` and `sections`, or name its real blocks with `blocks` (or `bands`, below). Omit for all tiers unchanged |
+| `tiers` | Tiers in this stand, front to back. Each names a stadium-wide tier by `id` and may change `rows`, `rowDepth`, `rakeDeg`, `cValue`, `setback`, `lift`, `parapet`, `rowLabels`, `seatNumbers`, `vomitories` and `sections`, or name its real blocks with `blocks` (or `bands`, below). Omit for all tiers unchanged |
 | `sections` | Sections per tier in this stand (a tier's own `sections` wins) |
 | `roof` | This stand's roof, or `null` for none |
 | `shellDepth` | Concourse/facade depth behind this stand |
@@ -197,7 +201,9 @@ Rendering code never reads the config, only the generated JSON, so changing valu
                                                   // StandShell.facade?: outer wall finish (default concrete)
     apron?: 15,                                   // paved apron width round the outer walls
     scoreboards?: [{ x, y, z, yaw, width, height }],        // big screens; y = base, yaw turns local +Z to the pitch
-    dugouts?: [{ x, y, z, yaw, length, depth, height }]     // team dugouts
+    dugouts?: [{ x, y, z, yaw, length, depth, height }],    // team dugouts
+    openings?: [{ kind: "players" | "vomitory", side, tier, t, width, rows: [first, end), floorY, doorHeight, canopy? }]
+                                                  // gaps through the seats; t = fraction along the stand
   } | null,
   crowd?: { home: ["#111111/#f2f2f2", ...], away?: ["#d4122a"], awaySections?: ["201", ...] },  // team colours
   sections: [{
@@ -288,7 +294,7 @@ The renderer only reads `public/data/*.json`, so a real venue is a data swap, no
 
 ## Development notes
 
-- Tests (`tests/`, Vitest) cover the generators (every venue: determinism, unique and round-tripping seat IDs, capacities, row labels, block names and seat numbering, scoreboards, dugouts, crowd colours, config errors), the ticket data and `Tickets` lookups (price runs, ranges, availability counts checked seat by seat), and the adaptive resolution controller against a simulated display and GPU. Capacity tests pin 54,448 seats for the default stadium and 52,162 for St James' Park, so a deliberate config change means updating them.
+- Tests (`tests/`, Vitest) cover the generators (every venue: determinism, unique and round-tripping seat IDs, capacities, row labels, block names and seat numbering, scoreboards, dugouts, players' tunnel and vomitories, crowd colours, config errors), handrails, camera clearance, the ticket data and `Tickets` lookups (price runs, ranges, availability counts checked seat by seat), and the adaptive resolution controller against a simulated display and GPU. Capacity tests pin 54,244 seats for the default stadium and 52,645 for St James' Park, so a deliberate config change means updating them.
 
 - In development, `window.__stadium` exposes the store, camera controller and two helpers in the browser console:
   - `__stadium.goToSeat('S-324-R22-N09')` jumps straight into a seat view without animating, for repeatable screenshots and checks.

@@ -17,7 +17,7 @@ export const stadiumConfig: StadiumConfig = {
     sectionsPerZone: { sideline: 8, end: 4, corner: 4 },
   },
   tiers: [
-    { id: 1, name: 'Lower', firstSection: 101, rows: 24, rowDepth: 0.8, rakeDeg: 20, cValue: 90, setback: 0, lift: 1.0, parapet: 0.35 },
+    { id: 1, name: 'Lower', firstSection: 101, rows: 24, rowDepth: 0.8, rakeDeg: 20, cValue: 90, setback: 0, lift: 1.0, parapet: 0.35, vomitories: { row: 9 } },
     { id: 2, name: 'Middle', firstSection: 201, rows: 10, rowDepth: 0.85, rakeDeg: 27, cValue: 90, setback: 1.6, lift: 1.5, parapet: 0.7 },
     { id: 3, name: 'Upper', firstSection: 301, rows: 22, rowDepth: 0.85, rakeDeg: 34, cValue: 90, setback: 1.6, lift: 1.9, parapet: 0.7 },
   ],
