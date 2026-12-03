@@ -104,7 +104,7 @@ A specific seat can be linked directly, for example `http://localhost:5173/#S-32
 - **Orbit mode:**
   - rotate, zoom and pan with mouse or touch
   - limits on how far the camera can go
-  - automatically lifted over the stands and roof, so it can't enter the building
+  - automatically lifted over the stands and roof, so it can't enter the building: how low it may go is worked out from the built model itself (every triangle of the stands, roof, facades, screens and stairs), 3 m above the highest surface and at least 1 m from the side of anything, rising 3 m per metre in front of a roof edge or tall wall
 - **Section view:** clicking a section flies the camera to frame it, and dims the other sections.
 - **Seat view:**
   - first-person camera 1.2 m above the step the seat stands on
@@ -203,7 +203,6 @@ src/
     bowlPath.ts                bowl geometry (round or square corners), shared by generator and renderer
     overhang.ts                where a tier hangs over the one below; shared by generator, renderer, camera
     viewNotes.ts               per-seat view notes for the seat card: clearance, cover, distances, dugouts
-    envelope.ts                stand and roof heights for keeping the camera outside the building
     loadData.ts                load + validate stadium.json; seat indexing; neighbour search
     tickets.ts                 load + validate tickets.json; availability and filter lookups
     seatId.ts                  "S-214-R12-N07" format and parse
@@ -211,7 +210,8 @@ src/
   camera/cameraController.ts   Orbit, section and seat views; animated flights
   interaction/                 Picking (section proxies + seat raycast), pointer, keyboard
   scene/                       Pitch, stands, seats, roof, crowd, labels, lighting, quality;
-                               aisles.ts (stairs, tunnel mouths), details.ts (scoreboards, dugouts)
+                               aisles.ts (stairs, tunnel mouths), details.ts (scoreboards, dugouts),
+                               clearance.ts (how low the free camera may go, from the built meshes)
   ui/                          Panel, legend/filters, overlay, tooltip, HUD, styles
 tests/                         Vitest: generators, tickets, adaptive resolution (simulated GPU)
 .github/workflows/ci.yml       Type check, tests, build and a public/data check on every push and PR
@@ -301,6 +301,7 @@ After the six phases the project went under git and onto GitHub, and work moved 
 | 2026-11-26 | St James' Park blocks from the club map | The club's 2026-27 block map (its "Seating Categories" PDF) settled what the research could not. Tiers can now be split into bands of blocks stacked front to back; every block on the map is a section, with the ticket sites' stand prefix. Away fans cover the whole straight Leazes Level 7 (12 blocks, 4,902 seats), as the map marks. The club's own minutes confirm a Gallowgate screen and no source was found for the Milburn one, so the screens are Gallowgate End, Strawberry Corner and Leazes End. Model capacity rose from 52,162 to 53,804 (club: 52,719) because the real blocks are wider, with fewer aisles. Checking showed the first row of a band further back had no sightline note; it is now measured over the last row of the band in front. The browser's PDF viewer offered a save dialog instead of showing the map, and that saved a copy into the project folder; it is kept out of git, and the map's facts (not the file) are in `docs/research/st-james-park.md` |
 | 2026-11-26 | St James' Park rows and seat numbers re-fit | 362 fan photos on A View From My Seat, tagged with block, row and seat, gave real row letters (no I or O; doubled at the front of the lowest levels), the corner prefixes (LWC, LEC, GEC, GWC) and seat numbers running right to left along each band, Level 7 in one run round the Milburn–Leazes corner. They also showed the model's Milburn/Leazes tiers were the wrong depth: Level 7 is about 28 rows (31 in the Leazes End), not 46, and the lower tier about 51, not 32. With the bands in place, the Leazes Level 7 photo's row F had drifted 5 m too high. The re-fit puts real L7 row F back where the photo was taken, which needs Level 7 to hang about 16 m out over the lower tier. With the old flat underside that left no headroom for a lower tier with useful sightlines, so overhang undersides now rise with the tier above, as real ones do. The lower tier's sightline target dropped to 20 mm so the seats under Level 7 keep the far side of the pitch. The council's planning portal could not be reached for the overhang (its old address no longer exists and its servers didn't answer). Camera flights found a stray tunnel mouth where the Leazes lower tier meets the Leazes East Corner: their rows happen to sit at the same heights for a while, so an aisle was built across the join; aisles between two stands now need matching rows all the way up |
 | 2026-11-29 | St James' Park East Stand and Gallowgate West Corner rows | The East Stand gets its 37 tagged rows (A–F to row R, then the "East Stand Upper" H–M to row W) instead of 28. OSM leaves only about 29 m from its front row to the outer wall, so its rows (and its corners', so they line up) are 0.76 m deep, as in an older stand; its roof is lengthened to cover them. The Leazes East Corner's back blocks go to row S. The Gallowgate West Corner's back blocks stop at row Y (23 rows, not 38): behind them the club's map has The Rooftops hospitality, so the corner keeps the Gallowgate End's outer wall and its roof carries on level with the Gallowgate End's. Capacity 52,681, 38 under the club's 52,719 |
+| 2026-12-02 | Camera clearance from the built model | How low the free camera may go (orbiting and on flights) is now worked out from the meshes themselves instead of each stand's cross-section: every triangle's highest point on a 0.5 m grid, 3 m above that, kept 1 m from the side of anything and sloping off at 3 m per metre. The old clearance was never inside the building, but at St James' Park it let the camera sit up to 2.7 m below a roof edge or rib less than a metre away. It also needed a shell, so a venue's own loaded model wasn't covered; now any meshes can be passed in. `src/data/envelope.ts` removed. Also removed the refresh-rate item from the roadmap (done on 2026-11-26) |
 
 Mid-project the files moved from a temporary workspace into `C:\Users\berni\stadium project`. The stylesheet had to be copied across by hand, and the dev server had to be started from the new folder by hand because the preview tool kept using the old one.
 
@@ -317,7 +318,8 @@ Mid-project the files moved from a temporary workspace into `C:\Users\berni\stad
 ### Camera never inside the building
 - 240 animated flights, 11,223 frames checked against the stands, roof and concourse: 0 violations.
 - 96 tests forcing the orbit camera low into the building: 0 violations.
-- Limit: these tests use a simplified model of the building, not the actual triangles.
+- **Clearance from the real triangles (St James' Park):** the old clearance, worked out from each stand's cross-section, was never below the building, but at 958 points of a 0.5 m grid it was within 1 m sideways of something higher: up to 2.7 m below a roof front edge or rib right next to the camera, close enough for the 1 m near plane to cut into it. The clearance built from the meshes has none: every grid point is at least 2.87 m above everything within 1 m. It takes 50–100 ms to build at load. Tests check made-up shapes (a block, a slab overhead, instanced copies) and every vertex of the St James' Park model, and its surroundings 0.9 m out.
+- **Flights after the change:** 1,980 flights in and out of every St James' Park section (front, middle and back row, both end seats), 142,560 frame steps, raycast against the real triangles: 0 hits.
 
 ### St James' Park
 - **Photo fits:** camera position and angles fitted to pitch-marking pixels in fan photos.
@@ -395,7 +397,7 @@ Early measurements taken while the browser pane was hidden were discarded: the b
 - Scoreboard and dugout positions are generic defaults (end stands, north touchline), not surveyed. St James' Park: dugouts on the Milburn side match published guides. Its screens are on the Gallowgate End (club minutes), Strawberry Corner and Leazes End (press reports); where along each stand and how big is not known, and the minutes say the Gallowgate screen faces "outward", which is modelled as facing the pitch. The club's four smaller in-bowl replay screens (August 2026) are not modelled.
 - Sightline checks assume everyone's eye is 1.2 m above their floor and aim at the nearest point of the pitch. Tall people and standing fans are not modelled.
 - **St James' Park:** the box levels between its tiers are not modelled, the overhang is an estimate, and row counts are the furthest-back rows fan photos show (the real count can be a little higher). The East Stand's 0.76 m rows are an estimate to fit its 37 rows into the OSM depth; The Rooftops behind the Gallowgate West Corner is an enclosed box, not modelled inside. The Milburn L2 and L4 lettering is a guess (tags mix single and doubled letters). The Leazes West Corner's lower tier starts 12 rows back, behind a front wall, because it has no L1 blocks; that is inferred, not seen. The map's corners are rounded; the model's are square.
-- With `shell: null` (a real venue's own building model), the orbit camera no longer has anything stopping it entering the building. That needs reworking for real venues.
+- With `shell: null` (a real venue's own building model), the camera stays out of whatever meshes are passed to `buildClearance`; a loaded model has to be added to that list. Floodlight positions still come from `shell`.
 
 **Visuals**
 - **Crowd:** low-poly box torsos with simple heads, seated and still. Kits are flat colours or vertical stripes only (no hoops, sleeves or badges).
@@ -467,14 +469,12 @@ rather than selling a standalone viewer to top clubs.
 **To make it a product**
 1. Model one real stadium end to end, from a CAD/CSV export or a laser scan, and compare the seat views with photos taken from real seats. (St James' Park is a first step from public data.)
 2. Build an adapter for one ticketing platform's API: live availability, holds and a hand-off to checkout.
-3. Rework camera clearance so it uses the real building model instead of the generic shell.
-4. Test on real phones (mid-range Android, iPhone) and in Safari and Firefox. Tune Low for phones.
-5. Commission an outside accessibility audit and screen-reader testing.
-6. Add privacy-respecting analytics (seat previews leading to purchases) to support an A/B test.
+3. Test on real phones (mid-range Android, iPhone) and in Safari and Firefox. Tune Low for phones.
+4. Commission an outside accessibility audit and screen-reader testing.
+5. Add privacy-respecting analytics (seat previews leading to purchases) to support an A/B test.
 
 **Quality improvements**
 - Handrails, a players' tunnel, and lower-tier tunnel mouths that come up through the seats.
-- Higher-refresh-rate support in adaptive resolution (aim for the display's own rate).
 
 ---
 

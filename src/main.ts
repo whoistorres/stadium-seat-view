@@ -18,6 +18,7 @@ import { SeatLayer } from './scene/seats';
 import { buildAisles } from './scene/aisles';
 import { buildDetails } from './scene/details';
 import { buildShell, buildSteps } from './scene/stands';
+import { buildClearance } from './scene/clearance';
 import { TicketColors } from './scene/ticketColors';
 import { createActions, type Actions } from './state/actions';
 import { createStore, initialState, sameSeat, type AppState, type AppStore } from './state/store';
@@ -97,7 +98,8 @@ async function boot(): Promise<void> {
   const ctx = createScene(el('viewport'));
   const lighting = new Lighting(ctx.scene, ctx.renderer, stadium.data.shell);
   const pitch = buildPitch(stadium.data, ctx.renderer.capabilities.getMaxAnisotropy());
-  ctx.scene.add(pitch, buildSteps(stadium.data));
+  const steps = buildSteps(stadium.data);
+  ctx.scene.add(pitch, steps);
   const aisles = buildAisles(stadium.data);
   if (aisles) ctx.scene.add(aisles);
   const shell = stadium.data.shell ? buildShell(stadium.data.shell) : null;
@@ -106,6 +108,9 @@ async function boot(): Promise<void> {
   const details = stadium.data.shell ? buildDetails(stadium.data.shell) : null;
   if (details) ctx.scene.add(details);
   if (roof) ctx.scene.add(roof.group);
+  // Everything built that the free camera must stay out of (seats and crowd sit within the margin).
+  const built: Array<THREE.Object3D | null | undefined> = [steps, aisles, shell, details, roof?.group];
+  const clearance = buildClearance(built.filter((o): o is THREE.Object3D => !!o));
 
   const boards: THREE.MeshStandardMaterial[] = [];
   pitch.getObjectByName('ad-boards')?.traverse((o) => {
@@ -130,7 +135,7 @@ async function boot(): Promise<void> {
     quality: defaultQuality(),
     filters: { ...initialState.filters, minPrice: tickets.minPrice, maxPrice: tickets.maxPrice },
   });
-  const cameraController = new CameraController(ctx.camera, ctx.renderer.domElement, stadium);
+  const cameraController = new CameraController(ctx.camera, ctx.renderer.domElement, stadium, clearance);
   const actions = createActions(store, cameraController, stadium);
   const occluders = [shell, roof?.group].filter((o): o is THREE.Group => !!o);
   const picker = new Picker(stadium, seats, ctx.camera, occluders);

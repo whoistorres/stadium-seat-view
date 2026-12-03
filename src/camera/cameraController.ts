@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { bowlPieces, offsetAt, PIECE_SIDES } from '../data/bowlPath';
-import { clearanceHeightAt } from '../data/envelope';
 import { standOverhangs } from '../data/overhang';
 import type { SeatRef, Stadium } from '../data/loadData';
+import type { Clearance } from '../scene/clearance';
 
 const ORBIT_FOV = 45;
 const ORBIT_NEAR = 1;
@@ -90,6 +90,8 @@ export class CameraController {
     private readonly camera: THREE.PerspectiveCamera,
     private readonly dom: HTMLElement,
     private readonly stadium: Stadium,
+    /** Lowest height the free camera may sit at, from the built model (see buildClearance). */
+    private readonly clearance: Clearance = () => 3,
   ) {
     camera.fov = ORBIT_FOV;
     camera.near = ORBIT_NEAR;
@@ -256,13 +258,10 @@ export class CameraController {
       const t = this.controls.target;
       t.set(THREE.MathUtils.clamp(t.x, -115, 115), THREE.MathUtils.clamp(t.y, 0, 40), THREE.MathUtils.clamp(t.z, -100, 100));
       this.controls.update();
-      const shell = this.stadium.data.shell;
-      if (shell) {
-        const minY = clearanceHeightAt(shell, cam.position.x, cam.position.z);
-        if (cam.position.y < minY) {
-          cam.position.y = minY;
-          cam.lookAt(t);
-        }
+      const minY = this.clearance(cam.position.x, cam.position.z);
+      if (cam.position.y < minY) {
+        cam.position.y = minY;
+        cam.lookAt(t);
       }
     } else {
       const k = 1 - Math.exp(-dt * 16);
@@ -354,8 +353,7 @@ export class CameraController {
       dist -= candidate.length;
     }
     seg.at(t, out);
-    const shell = this.stadium.data.shell;
-    if (seg.clamped && shell) out.y = Math.max(out.y, clearanceHeightAt(shell, out.x, out.z));
+    if (seg.clamped) out.y = Math.max(out.y, this.clearance(out.x, out.z));
   }
 
   /** Point out over the pitch on the seat's sightline; the seat is entered and left through it. */

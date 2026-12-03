@@ -74,14 +74,14 @@ src/
     generateStadium.ts         config -> StadiumData (pure, deterministic, no three.js)
     generateTickets.ts         StadiumData -> mock TicketData (seeded)
     bowlPath.ts                bowl geometry (round or square corners) shared by generator and renderer
-    envelope.ts                stand/roof heights used to keep the camera out of the building
     loadData.ts                fetch + validate stadium.json, seat indexing, neighbour search
     tickets.ts                 fetch + validate tickets.json, availability lookups
     seatId.ts                  "S-214-R12-N07" format/parse
   state/store.ts, actions.ts   Tiny pub/sub store; every user intent goes through actions
   camera/cameraController.ts   Orbit mode, seat view, animated flights
   interaction/                 Picking (section proxies + seat raycast), pointer, keyboard
-  scene/                       Pitch, stands, seats, roof, crowd, labels, lighting, quality
+  scene/                       Pitch, stands, seats, roof, crowd, labels, lighting, quality;
+                               clearance.ts (how low the free camera may go, from the built meshes)
   ui/                          Panel, legend/filters, overlay, tooltip, HUD, styles
 ```
 
@@ -277,9 +277,10 @@ The renderer only reads `public/data/*.json`, so a real venue is a data swap, no
 
    In PowerShell: `$env:STADIUM_DATA='external'; npm run dev`.
 
-4. **The building itself.** With `shell: null` the app still draws the pitch, the steps under the seats (built from the seat rows), seats, crowd and labels, but no walls, facade or roof. To show the real building, export it as glTF/GLB and load it with `GLTFLoader` (part of the `three` package, no extra dependency) in `src/main.ts`, then pass the loaded group to the `Picker` as an occluder so seats behind walls can't be clicked. Two things currently rely on `shell` and need attention for a custom model:
-   - Camera clearance in orbit mode and during flights (`src/data/envelope.ts`). Without a shell the orbit camera is not stopped from entering the building model.
-   - Floodlight positions for the evening look (`src/scene/lighting.ts`).
+4. **The building itself.** With `shell: null` the app still draws the pitch, the steps under the seats (built from the seat rows), seats, crowd and labels, but no walls, facade or roof. To show the real building, export it as glTF/GLB and load it with `GLTFLoader` (part of the `three` package, no extra dependency) in `src/main.ts`, then:
+   - pass the loaded group to the `Picker` as an occluder, so seats behind walls can't be clicked;
+   - add it to the list passed to `buildClearance` in `src/main.ts`, so the free camera and flights stay out of it (clearance is worked out from whatever meshes it is given);
+   - set floodlight positions for the evening look (`src/scene/lighting.ts`), which still come from `shell`.
 
 5. **Check the result** in seat view. The scripted checks in the next section are a good starting point.
 
