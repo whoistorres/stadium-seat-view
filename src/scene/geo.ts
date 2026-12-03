@@ -24,6 +24,18 @@ export class QuadBuilder {
     }
   }
 
+  /** One triangle, wound to face along `n`. */
+  tri(a: V3, b: V3, c: V3, n: V3, color: V3 = [1, 1, 1]): void {
+    const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2];
+    const vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
+    const facing = (uy * vz - uz * vy) * n[0] + (uz * vx - ux * vz) * n[1] + (ux * vy - uy * vx) * n[2] >= 0;
+    for (const p of facing ? [a, b, c] : [a, c, b]) {
+      this.pos.push(p[0], p[1], p[2]);
+      this.nor.push(n[0], n[1], n[2]);
+      this.col.push(color[0], color[1], color[2]);
+    }
+  }
+
   build(): THREE.BufferGeometry {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3));

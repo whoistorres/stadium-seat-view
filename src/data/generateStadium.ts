@@ -1,6 +1,7 @@
 import { bowlPieces, PIECE_SIDES, pieceLength, pointOnPiece, type Piece } from './bowlPath.ts';
 import { openingHalf, planOpenings } from './openings.ts';
 import { overhangY, standOverhangs, WALL_THICKNESS } from './overhang.ts';
+import { clearOfStadium } from './surroundings.ts';
 import type {
   BowlShape,
   CrowdColours,
@@ -602,6 +603,8 @@ export function generateStadium(cfg: StadiumConfig): StadiumData {
   if (boards.length) shell.scoreboards = boards;
   if (benches.length) shell.dugouts = benches;
   if (openings.length) shell.openings = openings;
+  const around = cfg.exterior?.surroundings ? clearOfStadium(cfg.exterior.surroundings, shell) : [];
+  if (around.length) shell.surroundings = around;
 
   const crowd = cfg.crowd ? checkCrowd(cfg.crowd, sections) : undefined;
 

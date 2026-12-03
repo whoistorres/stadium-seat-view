@@ -64,17 +64,20 @@ Everything is also reachable without the 3D view: the Section / Row / Seat dropd
 
 ```
 plugins/stadiumDataPlugin.ts   Vite plugin: config -> data at startup (default: public/data/*.json; others: served from memory)
+scripts/osm-surroundings.mjs   OpenStreetMap buildings -> St James' Park's surroundings (run by hand; see its header)
 src/
   config/
     stadiumConfig.ts           Default stadium: all dimensions (the only file to edit for a different bowl)
     index.ts                   Named configs that STADIUM_CONFIG can pick from
     examples/fourStands.ts     Example of per-stand overrides
+    venues/                    Real venues (St James' Park and the buildings round it)
   data/
     types.ts                   StadiumConfig, StadiumData, TicketData types
     generateStadium.ts         config -> StadiumData (pure, deterministic, no three.js)
     generateTickets.ts         StadiumData -> mock TicketData (seeded)
     bowlPath.ts                bowl geometry (round or square corners) shared by generator and renderer
     openings.ts                where the players' tunnel and vomitories cut through the seats
+    surroundings.ts            which nearby buildings stand clear of the stadium
     loadData.ts                fetch + validate stadium.json, seat indexing, neighbour search
     tickets.ts                 fetch + validate tickets.json, availability lookups
     seatId.ts                  "S-214-R12-N07" format/parse
@@ -83,7 +86,8 @@ src/
   interaction/                 Picking (section proxies + seat raycast), pointer, keyboard
   scene/                       Pitch, stands, seats, roof, crowd, labels, lighting, quality;
                                clearance.ts (how low the free camera may go, from the built meshes),
-                               openings.ts (players' tunnel, vomitories), rails.ts (handrails)
+                               openings.ts (players' tunnel, vomitories), rails.ts (handrails),
+                               surroundings.ts (nearby buildings)
   ui/                          Panel, legend/filters, overlay, tooltip, HUD, styles
 ```
 
@@ -109,6 +113,7 @@ src/
 | `eyeHeight` | Seat-view camera height above the step the seat stands on (1.2 m) |
 | `exterior.facade` | Outer wall finish for every stand: `'concrete'` (default, plain grey), `'glass'` (curtain wall with floor bands and mullions, windows lit in the evening), `'panels'` (light cladding with joint lines) or `'brick'`. Drawn in flat colours for the overview |
 | `exterior.apron` | Width of the paved apron round the outer walls, metres (default 15; `0` for none) |
+| `exterior.surroundings` | Buildings nearby, for context in the overview: `{ use, height, rings }` with `use` one of `'homes'`, `'flats'`, `'work'`, `'shed'` (picks the colours), `height` in metres and `rings` the outline as flat `[x0, z0, x1, z1, ...]` lists in model metres (outer ring, then any courtyards). Drawn as flat-roofed blocks; any that would stand within 1 m of the stadium's outer walls are left out. St James' Park's come from OpenStreetMap via [`scripts/osm-surroundings.mjs`](scripts/osm-surroundings.mjs) |
 | `details.scoreboards` | Big screens, each `{ stand, at?, width?, height? }`: the stand it stands on (on the front of its roof, or on its back wall without one), position along it from `0` (left end, as seen sitting in it facing the pitch) to `1` (default `0.5`), and screen size (default 14 × 6 m). Default: one in the middle of each end stand (`E`, `W`); `[]` for none |
 | `crowd` | Team colours on the crowd: `home` and `away` lists of kits, each `'#c8102e'` (one colour) or `'#111111/#f2f2f2'` (vertical stripes); list a kit more than once to make it more common. `awaySections` names the away end's sections. About 6 in 10 fans wear a shirt, the rest a dark coat. Omit for a generic mix of colours |
 | `details.dugouts` | Touchline the two team dugouts are on, either side of the halfway line: `'N'` (default), `'S'` or `null` for none. They back onto the advertising boards and are left out if there isn't room |
@@ -200,6 +205,7 @@ Rendering code never reads the config, only the generated JSON, so changing valu
     stands: [StandShell | null, ...],             // 8 entries: S, SE, E, NE, N, NW, W, SW; null = no stand
                                                   // StandShell.facade?: outer wall finish (default concrete)
     apron?: 15,                                   // paved apron width round the outer walls
+    surroundings?: [{ use, height, rings: [[x0, z0, x1, z1, ...], ...] }], // nearby buildings, clear of the walls
     scoreboards?: [{ x, y, z, yaw, width, height }],        // big screens; y = base, yaw turns local +Z to the pitch
     dugouts?: [{ x, y, z, yaw, length, depth, height }],    // team dugouts
     openings?: [{ kind: "players" | "vomitory", side, tier, t, width, rows: [first, end), floorY, doorHeight, canopy? }]
@@ -294,7 +300,7 @@ The renderer only reads `public/data/*.json`, so a real venue is a data swap, no
 
 ## Development notes
 
-- Tests (`tests/`, Vitest) cover the generators (every venue: determinism, unique and round-tripping seat IDs, capacities, row labels, block names and seat numbering, scoreboards, dugouts, players' tunnel and vomitories, crowd colours, config errors), handrails, camera clearance, the ticket data and `Tickets` lookups (price runs, ranges, availability counts checked seat by seat), and the adaptive resolution controller against a simulated display and GPU. Capacity tests pin 54,244 seats for the default stadium and 52,645 for St James' Park, so a deliberate config change means updating them.
+- Tests (`tests/`, Vitest) cover the generators (every venue: determinism, unique and round-tripping seat IDs, capacities, row labels, block names and seat numbering, scoreboards, dugouts, players' tunnel and vomitories, crowd colours, config errors), handrails, the buildings round the stadium (kept clear of its walls, walls facing out, courtyards open), camera clearance, the ticket data and `Tickets` lookups (price runs, ranges, availability counts checked seat by seat), and the adaptive resolution controller against a simulated display and GPU. Capacity tests pin 54,244 seats for the default stadium and 52,645 for St James' Park, so a deliberate config change means updating them.
 
 - In development, `window.__stadium` exposes the store, camera controller and two helpers in the browser console:
   - `__stadium.goToSeat('S-324-R22-N09')` jumps straight into a seat view without animating, for repeatable screenshots and checks.

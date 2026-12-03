@@ -13,6 +13,7 @@ import { Lighting } from './scene/lighting';
 import { buildPitch } from './scene/pitch';
 import { AdaptiveResolution, applyQuality, defaultQuality } from './scene/quality';
 import { buildRoof } from './scene/roof';
+import { buildSurroundings } from './scene/surroundings';
 import { createScene } from './scene/sceneSetup';
 import { SeatLayer } from './scene/seats';
 import { buildAisles, findAisles } from './scene/aisles';
@@ -114,9 +115,14 @@ async function boot(): Promise<void> {
   const openings = stadium.data.shell ? buildOpenings(stadium.data.shell) : null;
   if (openings) ctx.scene.add(openings);
   if (roof) ctx.scene.add(roof.group);
+  const surroundings = stadium.data.shell ? buildSurroundings(stadium.data.shell) : null;
+  if (surroundings) ctx.scene.add(surroundings);
   // Everything built that the free camera must stay out of (seats and crowd sit within the margin).
   const built: Array<THREE.Object3D | null | undefined> = [steps, aisles, handrails, shell, details, openings, roof?.group];
-  const clearance = buildClearance(built.filter((o): o is THREE.Object3D => !!o));
+  const inner = buildClearance(built.filter((o): o is THREE.Object3D => !!o));
+  // The buildings round it cover far more ground, so they get a coarser grid of their own.
+  const outer = surroundings ? buildClearance([surroundings], { cell: 2 }) : null;
+  const clearance = outer ? (x: number, z: number) => Math.max(inner(x, z), outer(x, z)) : inner;
 
   const boards: THREE.MeshStandardMaterial[] = [];
   pitch.getObjectByName('ad-boards')?.traverse((o) => {
@@ -127,7 +133,7 @@ async function boot(): Promise<void> {
       .map((name) => ctx.scene.getObjectByName(name))
       .filter((o): o is THREE.Mesh => o instanceof THREE.Mesh)
       .map((o) => o.material as THREE.MeshStandardMaterial);
-  const exterior = materialsOf(['roof-slab', 'facade', 'facade-cladding', 'apron']);
+  const exterior = materialsOf(['roof-slab', 'facade', 'facade-cladding', 'apron', 'surroundings']);
   lighting.attach(roof?.fixtures ?? null, boards, exterior, materialsOf(['facade-glass']));
 
   await step(`Placing ${stadium.totalSeats.toLocaleString('en')} seats and the crowd…`);
@@ -143,7 +149,7 @@ async function boot(): Promise<void> {
   });
   const cameraController = new CameraController(ctx.camera, ctx.renderer.domElement, stadium, clearance);
   const actions = createActions(store, cameraController, stadium);
-  const occluders = [shell, openings, roof?.group].filter((o): o is THREE.Group => !!o);
+  const occluders = ([shell, openings, roof?.group, surroundings] as Array<THREE.Object3D | null | undefined>).filter((o): o is THREE.Object3D => !!o);
   const picker = new Picker(stadium, seats, ctx.camera, occluders);
   const tooltip = new Tooltip(el('tooltip'), ctx.container.parentElement!);
   const pointer = new PointerInput(ctx.renderer.domElement, stadium, store, tickets, picker, cameraController, actions, tooltip);

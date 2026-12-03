@@ -175,6 +175,21 @@ export interface ScoreboardConfig {
  */
 export type FacadeStyle = 'concrete' | 'glass' | 'panels' | 'brick';
 
+/** What a nearby building is used for; picks its colours. */
+export type BuildingUse = 'homes' | 'flats' | 'work' | 'shed';
+
+/** A building near the stadium: a flat-roofed block standing on the ground. */
+export interface SurroundingBuilding {
+  use: BuildingUse;
+  /** Roof height above the ground, metres. */
+  height: number;
+  /**
+   * Outline in model metres as flat [x0, z0, x1, z1, ...] lists, not closed: the outer ring
+   * first, then any courtyards inside it.
+   */
+  rings: number[][];
+}
+
 /**
  * 'round': rows curve round the corner (radius grows with each row). 'square': rows run
  * straight on and meet the other stand's rows at the diagonal, as in a filled-in corner.
@@ -216,6 +231,11 @@ export interface StadiumConfig {
     facade?: FacadeStyle;
     /** Width of the paved apron round the outer walls, metres. Default 15; 0 for none. */
     apron?: number;
+    /**
+     * Buildings nearby, for context in the overview (for a real venue, from OpenStreetMap).
+     * Any that would stand within a metre of the stadium's outer walls are left out.
+     */
+    surroundings?: SurroundingBuilding[];
   };
   /** Team colours worn by the crowd. Omitted: a generic mix of colours. */
   crowd?: CrowdColours;
@@ -342,6 +362,8 @@ export interface ShellSpec {
   dugouts?: DugoutSpec[];
   /** Gaps cut through the seats: the players' tunnel and tunnel mouths. Omitted = none. */
   openings?: OpeningSpec[];
+  /** Buildings round the stadium, clear of its walls. Omitted = none. */
+  surroundings?: SurroundingBuilding[];
 }
 
 /**

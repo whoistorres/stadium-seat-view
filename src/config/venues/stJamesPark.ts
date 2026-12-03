@@ -1,4 +1,5 @@
 import type { BlockBand, RoofConfig, StadiumConfig, StandConfig, StandTier, TierConfig } from '../../data/types';
+import { stJamesParkSurroundings } from './stJamesParkSurroundings.ts';
 
 /*
  * St James' Park, Newcastle upon Tyne: an approximate model fitted to public data.
@@ -34,7 +35,9 @@ import type { BlockBand, RoofConfig, StadiumConfig, StandConfig, StandTier, Tier
  *   roof is 64.5 m from the back wall to its front edge, a figure published for the real one.
  *
  * - Outside: glazed backs on the tall Milburn/Leazes stands, brick East Stand, clad Gallowgate.
- *   Chosen to read as St James' Park from the overview, not surveyed.
+ *   Chosen to read as St James' Park from the overview, not surveyed. The buildings round it
+ *   (Leazes Terrace, the RVI, the university and the student blocks) are OSM footprints, placed
+ *   from the same relation's inner edge: see stJamesParkSurroundings.ts.
  *
  * Mapping to the generator's compass pieces (the generator runs the pitch along X):
  * N = Milburn (real west), E = Leazes (real north), S = East Stand, W = Gallowgate (real south).
@@ -193,6 +196,7 @@ export const stJamesPark: StadiumConfig = {
   details: {
     scoreboards: [{ stand: 'E' }, { stand: 'W' }, { stand: 'SW' }],
   },
+  exterior: { surroundings: stJamesParkSurroundings },
   // Black and white stripes (most fans), some plain black or white. Away fans: the club's block
   // map marks the whole straight Leazes Level 7 (blocks L7F-L7M and LL7F-LL7M) as visiting
   // supporters. The usual league allocation is up to about 3,000, fewer than the area holds.

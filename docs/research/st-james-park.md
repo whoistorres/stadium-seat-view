@@ -154,3 +154,16 @@ each block, so the real count can be a little higher. Photos were not copied; on
   the tier overhang. Other places for drawings: Tyne and Wear Archives, WSP project notes.
 - Screen sizes and exact positions.
 - Row counts for the blocks no tagged photo reaches the back of (the counts used are minimums).
+
+## Buildings round the ground (2026-12-03)
+
+- Source: OpenStreetMap through the Overpass API (data of 2026-12-03), every building within 300 m
+  of the stadium outline; [scripts/osm-surroundings.mjs](../../scripts/osm-surroundings.mjs) keeps
+  those within 360 m of the centre spot and writes
+  [stJamesParkSurroundings.ts](../../src/config/venues/stJamesParkSurroundings.ts).
+- Placing: the stadium relation's inner ring (118.7 x 75.7 m, the pitch plus 6.85 m and 3.85 m gaps)
+  gives the centre spot and the pitch axis, bearing 330.2 degrees to the Leazes End.
+- Heights: tagged on only 32 of 195 footprints (The View 50 m, Business School 45 m, Wellbar
+  Central 40.5 m, One Strawberry Lane 35 m, and storey counts); the rest are guessed by type.
+- Leazes Terrace lands about 5 m behind the East Stand's outer wall, as on the map. One building at
+  the Milburn-Leazes corner would stand inside the model's square corner and is left out.
