@@ -404,11 +404,9 @@ Early measurements taken while the browser pane was hidden were discarded: the b
 ## 9. Known limitations
 
 **Model**
-- A rectangle with round or square corners; each stand is one straight piece. Missing:
-  - handrails, and tunnel mouths in lower tiers with only a low wall behind them (real ones come up through the seats, which would change the seat data)
-  - corner gaps
-  - a players' tunnel
+- A rectangle with round or square corners; each stand is one straight piece. No corner gaps between stands.
 - Rows have constant depth.
+- Vomitories are placed by a rule (every other aisle of the straight stands by default, from a configured row), not surveyed. Curved corners get none, and upper tiers only get them if their config asks. Handrails go only down aisles steeper than 25°.
 - Scoreboard and dugout positions are generic defaults (end stands, north touchline), not surveyed. St James' Park: dugouts on the Milburn side match published guides. Its screens are on the Gallowgate End (club minutes), Strawberry Corner and Leazes End (press reports); where along each stand and how big is not known, and the minutes say the Gallowgate screen faces "outward", which is modelled as facing the pitch. The club's four smaller in-bowl replay screens (August 2026) are not modelled.
 - Sightline checks assume everyone's eye is 1.2 m above their floor and aim at the nearest point of the pitch. Tall people and standing fans are not modelled.
 - **St James' Park:** the box levels between its tiers are not modelled, the overhang is an estimate, and row counts are the furthest-back rows fan photos show (the real count can be a little higher). The East Stand's 0.76 m rows are an estimate to fit its 37 rows into the OSM depth; The Rooftops behind the Gallowgate West Corner is an enclosed box, not modelled inside. The Milburn L2 and L4 lettering is a guess (tags mix single and doubled letters). The Leazes West Corner's lower tier starts 12 rows back, behind a front wall, because it has no L1 blocks; that is inferred, not seen. The map's corners are rounded; the model's are square.

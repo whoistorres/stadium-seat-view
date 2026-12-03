@@ -316,7 +316,7 @@ The renderer only reads `public/data/*.json`, so a real venue is a data swap, no
 
 ## Known limitations
 
-See [docs/VERIFICATION.md](docs/VERIFICATION.md) for measured performance, the geometry checks, and an honest list of what is approximate.
+The current list is in [PROJECT.md, section 9](PROJECT.md#9-known-limitations). [docs/VERIFICATION.md](docs/VERIFICATION.md) is the dated report from 2026-11-13, with measured performance and the geometry checks; its own list of what is approximate predates the handrails, vomitories, players' tunnel and dugouts.
 
 ## License
 
