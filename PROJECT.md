@@ -332,7 +332,8 @@ Mid-project the files moved from a temporary workspace into `C:\Users\berni\stad
 - **Headroom:** the row behind each mouth is at least 2.55 m above a vomitory's floor and 2.95 m above the players' tunnel's; a vomitory too far back for that is refused with a message (tests).
 - **Aisles:** the stairs stop at each of the default stadium's 7 vomitories after 8 rows and start again behind it; only the run reaching the top gets the tunnel mouth at the top (test).
 - **Handrails:** only aisles steeper than 25° get them; no rail top more than 1.1 m above the highest tread (tests, four-stands venue, which has both kinds).
-- **Camera clearance** is built with the new walls, rails and canopy included; the St James' Park vertex check still finds every point at least 2.5 m under the clearance. Flights were not re-run for this change.
+- **Camera clearance** is built with the new walls, rails and canopy included; the St James' Park vertex check still finds every point at least 2.5 m under the clearance.
+- **Flights after the change:** in and out of every section (front, middle and back row, both end seats) and of every seat within 1 m of an opening's side in its rows or the rows in front and behind, raycast each frame against the real triangles, walls, rails and canopy included. Default stadium: 1,784 flights (172 seats beside the 7 vomitories and the players' tunnel), 128,448 frame steps, 0 hits. St James' Park: 2,012 flights (16 beside the players' tunnel), 144,864 frame steps, 0 hits.
 - **Looked at:** the players' tunnel in both the default stadium and St James' Park (between the dugouts, boards stopping for the canopy), a vomitory from the pitch, and the seat view from beside one; no console errors.
 
 ### St James' Park
