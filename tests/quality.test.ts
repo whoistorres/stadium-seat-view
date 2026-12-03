@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { AdaptiveResolution, RefreshRate, SHARP_SCALE } from '../src/scene/quality.ts';
+import { AdaptiveResolution, QUALITY, RefreshRate, SHARP_SCALE } from '../src/scene/quality.ts';
+import { chairGeometry } from '../src/scene/seats.ts';
 
 /**
  * Runs the controller against a simulated display and GPU. Each frame costs `costMs * ratio²`
@@ -135,5 +136,38 @@ describe('AdaptiveResolution', () => {
     const r = simulate(60, () => 25, 30);
     expect(r.target).toBe(60);
     expect(r.scale).toBeCloseTo(0.7);
+  });
+});
+
+describe('Low quality for phones', () => {
+  it('draws far seats as 2-triangle cards and keeps the detailed chair closer in', () => {
+    expect(QUALITY.low.seatCards).toBe(true);
+    expect(QUALITY.high.seatCards).toBe(false);
+    expect(QUALITY.low.seatNear).toBeLessThan(QUALITY.high.seatNear);
+    const tris = (g: ReturnType<typeof chairGeometry>) => g.getAttribute('position').count / 3;
+    expect([tris(chairGeometry('near')), tris(chairGeometry('far')), tris(chairGeometry('card'))]).toEqual([10, 4, 2]);
+  });
+
+  it('keeps the card within the chair it stands for, facing the pitch', () => {
+    const box = (g: ReturnType<typeof chairGeometry>) => (g.computeBoundingBox(), g.boundingBox!);
+    const card = box(chairGeometry('card'));
+    const chair = box(chairGeometry('far'));
+    for (const k of ['x', 'y', 'z'] as const) {
+      expect(card.min[k]).toBeGreaterThanOrEqual(chair.min[k] - 1e-6);
+      expect(card.max[k]).toBeLessThanOrEqual(chair.max[k] + 1e-6);
+    }
+    const g = chairGeometry('card');
+    const p = g.getAttribute('position');
+    const n = g.getAttribute('normal');
+    for (let i = 0; i < p.count; i += 3) {
+      // Wound to face +z (the pitch) and up, and lit the same way.
+      const ux = p.getX(i + 1) - p.getX(i), uy = p.getY(i + 1) - p.getY(i), uz = p.getZ(i + 1) - p.getZ(i);
+      const vx = p.getX(i + 2) - p.getX(i), vy = p.getY(i + 2) - p.getY(i), vz = p.getZ(i + 2) - p.getZ(i);
+      const fy = uz * vx - ux * vz;
+      const fz = ux * vy - uy * vx;
+      expect(fy).toBeGreaterThan(0);
+      expect(fz).toBeGreaterThan(0);
+      expect(n.getZ(i)).toBeGreaterThan(n.getY(i));
+    }
   });
 });

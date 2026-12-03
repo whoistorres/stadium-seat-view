@@ -2,19 +2,26 @@ import type * as THREE from 'three';
 import type { Quality } from '../state/store';
 import type { Crowd } from './crowd';
 import type { Lighting } from './lighting';
+import type { SeatLayer } from './seats';
 
 export interface QualityPreset {
   shadows: boolean;
   crowdDensity: number;
   /** Crowd sections closer than this (metres past their edge) use the detailed figure. */
   crowdNear: number;
+  /** Seat sections closer than this (metres past their edge) use the detailed chair. */
+  seatNear: number;
+  /** Far seats as a 2-triangle card instead of the 4-triangle chair. */
+  seatCards: boolean;
   maxPixelRatio: number;
 }
 
 export const QUALITY: Record<Quality, QualityPreset> = {
   // 1.5x, not 2x: on high-DPI laptops 2x quadruples the pixel count for little visible gain.
-  high: { shadows: true, crowdDensity: 1, crowdNear: 45, maxPixelRatio: 1.5 },
-  low: { shadows: false, crowdDensity: 0.4, crowdNear: 25, maxPixelRatio: 1 },
+  high: { shadows: true, crowdDensity: 1, crowdNear: 45, seatNear: 70, seatCards: false, maxPixelRatio: 1.5 },
+  // Phones: every seat is drawn in every view, so far seats are what Low saves most on (about a
+  // third of the triangles in a big venue; see PROJECT.md, "Phone-sized check").
+  low: { shadows: false, crowdDensity: 0.4, crowdNear: 25, seatNear: 35, seatCards: true, maxPixelRatio: 1 },
 };
 
 /** Phones and small touch screens start on Low. */
@@ -27,8 +34,10 @@ export function applyQuality(
   resolution: AdaptiveResolution,
   lighting: Lighting,
   crowd: Crowd,
+  seats: SeatLayer,
 ): void {
   const p = QUALITY[q];
+  seats.setDetail(p.seatNear, p.seatCards);
   resolution.setCap(Math.min(window.devicePixelRatio, p.maxPixelRatio));
   lighting.setShadows(p.shadows);
   crowd.setDensity(p.crowdDensity);

@@ -170,6 +170,8 @@ A specific seat can be linked directly, for example `http://localhost:5173/#S-32
   | Shadows | on | off |
   | Crowd | every sold seat | 40% of sold seats |
   | Detailed crowd figures within | 45 m | 25 m |
+  | Detailed chairs within | 70 m | 35 m |
+  | Far seats | 4-triangle chair | 2-triangle card |
   | Pixel ratio | up to 1.5× | 1× |
 
   Touch screens and narrow windows start on Low.
@@ -178,6 +180,7 @@ A specific seat can be linked directly, for example `http://localhost:5173/#S-32
   - Above 60 Hz: floor of 85%. If that still can't keep up, it aims for a sharp 60 fps at full resolution instead, and retries the display rate later.
   - It steps back up once performance is steady, waiting longer each time a step back up (or a retry of the display rate) has to be undone.
   - The fps readout shows when resolution is reduced, for example "60 fps · 76% res", or "60 fps target (display 144 Hz)" when it has settled for 60.
+- **Floodlights only in the evening:** the four corner spotlights are taken out of the scene by day rather than dimmed to 0, since every lit material works out every light in the scene for every pixel. The evening versions of the materials are compiled in the background once the page is idle, so the first switch doesn't stall.
 - **Loading screen** with progress steps, and an FPS readout in the top bar.
 
 ### UI and accessibility
@@ -309,6 +312,7 @@ After the six phases the project went under git and onto GitHub, and work moved 
 | 2026-12-02 | Camera clearance from the built model | How low the free camera may go (orbiting and on flights) is now worked out from the meshes themselves instead of each stand's cross-section: every triangle's highest point on a 0.5 m grid, 3 m above that, kept 1 m from the side of anything and sloping off at 3 m per metre. The old clearance was never inside the building, but at St James' Park it let the camera sit up to 2.7 m below a roof edge or rib less than a metre away. It also needed a shell, so a venue's own loaded model wasn't covered; now any meshes can be passed in. `src/data/envelope.ts` removed. Also removed the refresh-rate item from the roadmap (done on 2026-11-26) |
 | 2026-12-02 | Handrails, vomitories and a players' tunnel | Handrails down aisles steeper than 25°. Tunnel mouths coming up through a tier's seats (`vomitories` on a tier: from row 9 of the default lower tier, at every other aisle of the straight stands), with walls, guard rails and a dark mouth; the aisle stairs stop at them and carry on behind. A players' tunnel at halfway behind the dugouts with an extendable canopy (`details.playersTunnel`, on by default); the ad boards stop for it. Seats the openings take are left out of the data: default 54,448 → 54,244, St James' Park 52,681 → 52,645 |
 | 2026-12-03 | Buildings round St James' Park | 142 OpenStreetMap buildings within 360 m, as flat-roofed blocks coloured by use, placed from the stadium's own OSM outline (`scripts/osm-surroundings.mjs`); any that would touch the stadium are left out. They darken in the evening, block seat picks behind them and keep the free camera above them |
+| 2026-12-03 | Phone-sized check | Emulated phone on St James' Park: Low now draws far seats as 2-triangle cards and keeps detailed chairs within 35 m; floodlight spotlights are left out by day at every quality (19–29% of a phone-sized frame) and the evening materials compile in the background (first switch 390 ms → 41 ms) |
 
 Mid-project the files moved from a temporary workspace into `C:\Users\berni\stadium project`. The stylesheet had to be copied across by hand, and the dev server had to be started from the new folder by hand because the preview tool kept using the old one.
 
@@ -388,6 +392,16 @@ Mid-project the files moved from a temporary workspace into `C:\Users\berni\stad
 Camera flights and switching settings held 60 fps with no hitch.
 
 Early measurements taken while the browser pane was hidden were discarded: the browser throttled the hidden page to between 2 and 30 frames per second.
+
+### Phone-sized check (emulated, St James' Park, 2026-12-03)
+Chromium's phone emulation (375×812, Pixel 8 user agent, touch) on the same laptop. It reproduces a phone's screen size, touch detection and layout, not a phone's GPU or CPU, so the numbers show where the cost is rather than what a phone will do.
+- **Starts on Low**, with the 3D view above the bottom sheet (375×382 in the overview, 375×690 in a seat view).
+- **Download:** about 570 KB gzipped (JS 185 KB, seat data 358 KB, tickets 26 KB).
+- **Start-up work** on this laptop: about 0.4 s (crowd 113 ms, camera clearance 134 ms plus 21 ms for the surrounding buildings, seats 39 ms, seat data 56 ms). Phones are typically 3–5× slower.
+- **Where the frame goes:** every one of the 52,645 seats is drawn in every view, so seats were about two thirds of the triangles (180k–230k of 285k–350k) and about 140 of 100–400 draw calls; the crowd adds about 135 calls but few triangles on Low. A tiny phone canvas made pixels cheap, except that the four floodlight spotlights, at 0 by day, were still worked out for every pixel: hiding them cut the frame by 19% at 1× and 29% at 2× pixel ratio.
+- **Changes:** on Low, far seats are 2-triangle cards and the detailed chair is kept within 35 m (was 70 m); the spotlights are hidden by day at every quality; the evening materials are compiled in the background (first switch to evening 390 ms → 41 ms; the background compile takes about 66 ms once, when the page is idle).
+- **Result:** triangles down 18–30% per view (overview 285k → 220k, Level 7 back row 350k → 244k). The heaviest view (Level 7 back row) went from 11.5 to 9.8 ms a frame at 1× pixel ratio and from 19.1 to 12.5 ms at 2×, measured on this GPU with each frame forced to finish. Far seats as cards look the same as chairs at phone size (screenshots compared), lit to match the backrest a chair mostly shows.
+- **Still to do on real phones:** frame rate, heat and battery on a mid-range Android and an iPhone, and Safari.
 
 ### Keyboard and accessibility
 - Logical tab order, visible focus everywhere, clean accessible names for every control.
@@ -491,7 +505,7 @@ rather than selling a standalone viewer to top clubs.
 **To make it a product**
 1. Model one real stadium end to end, from a CAD/CSV export or a laser scan, and compare the seat views with photos taken from real seats. (St James' Park is a first step from public data.)
 2. Build an adapter for one ticketing platform's API: live availability, holds and a hand-off to checkout.
-3. Test on real phones (mid-range Android, iPhone) and in Safari and Firefox. Tune Low for phones.
+3. Test on real phones (mid-range Android, iPhone) and in Safari and Firefox. Low has had a first pass from an emulated phone (section 8, "Phone-sized check"); real devices may show more to tune.
 4. Commission an outside accessibility audit and screen-reader testing.
 5. Add privacy-respecting analytics (seat previews leading to purchases) to support an A/B test.
 

@@ -191,13 +191,35 @@ export class Lighting {
     this.key.color.set(L.key);
     this.key.intensity = L.keyIntensity;
     this.key.position.set(...L.keyDir).normalize().multiplyScalar(320);
-    for (const s of this.spots) s.intensity = L.spots;
+    // Hidden by day, not just dimmed to 0: a light in the scene is worked out for every pixel of
+    // every lit material even at 0, which cost a fifth of the frame on a phone-sized view. The
+    // switch recompiles the materials once each way; three.js keeps both versions after that.
+    for (const s of this.spots) {
+      s.intensity = L.spots;
+      s.visible = L.spots > 0;
+    }
     if (this.fixtures) this.fixtures.emissiveIntensity = L.fixtures;
     for (const b of this.boards) b.emissiveIntensity = L.boards;
     for (const w of this.windows) w.emissiveIntensity = L.windows;
     for (const e of this.exterior) e.material.color.copy(e.day).multiplyScalar(time === 'evening' ? 0.28 : 1);
     this.renderer.toneMappingExposure = L.exposure;
     this.renderer.shadowMap.needsUpdate = true;
+  }
+
+  /**
+   * Starts compiling the materials for the other time of day, so the first switch doesn't stall
+   * (390 ms on the test laptop, more on a phone). The spotlights are flipped only for the
+   * duration of this synchronous call, so no frame is drawn with them; three.js then keeps both
+   * versions of each material, and the GPU driver finishes linking them in the background.
+   */
+  prewarm(scene: THREE.Scene, camera: THREE.Camera): void {
+    const shown = this.spots.map((s) => s.visible);
+    for (const s of this.spots) s.visible = !s.visible;
+    try {
+      this.renderer.compile(scene, camera);
+    } finally {
+      this.spots.forEach((s, i) => (s.visible = shown[i]));
+    }
   }
 
   setShadows(on: boolean): void {

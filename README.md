@@ -300,13 +300,14 @@ The renderer only reads `public/data/*.json`, so a real venue is a data swap, no
 
 ## Development notes
 
-- Tests (`tests/`, Vitest) cover the generators (every venue: determinism, unique and round-tripping seat IDs, capacities, row labels, block names and seat numbering, scoreboards, dugouts, players' tunnel and vomitories, crowd colours, config errors), handrails, the buildings round the stadium (kept clear of its walls, walls facing out, courtyards open), camera clearance, the ticket data and `Tickets` lookups (price runs, ranges, availability counts checked seat by seat), and the adaptive resolution controller against a simulated display and GPU. Capacity tests pin 54,244 seats for the default stadium and 52,645 for St James' Park, so a deliberate config change means updating them.
+- Tests (`tests/`, Vitest) cover the generators (every venue: determinism, unique and round-tripping seat IDs, capacities, row labels, block names and seat numbering, scoreboards, dugouts, players' tunnel and vomitories, crowd colours, config errors), handrails, the buildings round the stadium (kept clear of its walls, walls facing out, courtyards open), camera clearance, the ticket data and `Tickets` lookups (price runs, ranges, availability counts checked seat by seat), the Low preset's seat cards, and the adaptive resolution controller against a simulated display and GPU. Capacity tests pin 54,244 seats for the default stadium and 52,645 for St James' Park, so a deliberate config change means updating them.
 
 - In development, `window.__stadium` exposes the store, camera controller and two helpers in the browser console:
   - `__stadium.goToSeat('S-324-R22-N09')` jumps straight into a seat view without animating, for repeatable screenshots and checks.
   - `await __stadium.benchmark(5)` measures the real on-screen frame rate over 5 seconds at the current view and quality. Keep the tab visible; hidden tabs are throttled.
-- Seats use one `InstancedMesh` per section (frustum culling per section, cheap repaints), with a 10-triangle chair up close and a 4-triangle one far away. The crowd uses the same pattern (30 / 4 triangles).
+- Seats use one `InstancedMesh` per section (frustum culling per section, cheap repaints), with a 10-triangle chair up close and a 4-triangle one far away (a 2-triangle card on Low, where "up close" is 35 m instead of 70 m). The crowd uses the same pattern (30 / 4 triangles).
 - Shadows come from one directional light and are only redrawn when the lighting or quality changes, because nothing that casts a shadow moves.
+- The four floodlight spotlights are removed from the scene by day, not just set to 0: three.js works out every light in the scene for every pixel of every lit material. The evening versions of the materials are compiled once the page is idle (`Lighting.prewarm`), so the first switch to evening doesn't stall.
 - Quality presets live in [`src/scene/quality.ts`](src/scene/quality.ts). Touch devices and narrow windows start on Low.
 - Adaptive resolution (same file) aims for the display's refresh rate, found from the gaps between animation frames. When the frame rate stays below it (below 58 fps at 60 Hz, about 3% under on faster displays), it lowers the pixel ratio a step at a time:
   - at 60 Hz, down to 0.7× on ordinary windows, or to about 1080p-equivalent sharpness on very large ones

@@ -28,10 +28,24 @@ const CHOSEN_COLOR = new THREE.Color('#b388ff');
 /**
  * Seat pan + backrest, local +Z facing the pitch, origin at tread level. Only the faces a
  * spectator can actually see: 10 triangles (detailed) or 4 (far LOD) instead of 24 for two boxes.
+ * 'card' is the cheapest far LOD (Low quality): one sloped quad from the front of the pan to the
+ * top of the back, 2 triangles, which reads the same as a chair from a few rows away.
  */
-function chairGeometry(detailed: boolean): THREE.BufferGeometry {
+export function chairGeometry(detail: 'near' | 'far' | 'card'): THREE.BufferGeometry {
   const w = 0.22;
   const qb = new QuadBuilder();
+  if (detail === 'card') {
+    const top = 0.88;
+    const back = -0.17 - 0.06;
+    // Lit as if facing mostly forward, like the backrest that most of a chair shows from the
+    // front; facing the true slope (more upward) made far seats read lighter than chairs.
+    const n = new THREE.Vector3(0, 0.5, 0.87).normalize();
+    qb.quad([-w, 0.46, 0.22], [w, 0.46, 0.22], [w, top, back], [-w, top, back], [n.x, n.y, n.z]);
+    const g = qb.build();
+    g.deleteAttribute('color');
+    return g;
+  }
+  const detailed = detail === 'near';
   const backTilt = 0.06;
   // Pan top and front lip.
   qb.quad([-w, 0.46, -0.17], [w, 0.46, -0.17], [w, 0.46, 0.22], [-w, 0.46, 0.22], [0, 1, 0]);
@@ -48,8 +62,8 @@ function chairGeometry(detailed: boolean): THREE.BufferGeometry {
   return g;
 }
 
-/** Sections whose centre is further than this from the camera use the 4-triangle chair. */
-const LOD_DISTANCE = 70;
+/** Sections further than this past their edge from the camera use the far chair (Low sets its own). */
+export const SEAT_NEAR = 70;
 
 function buildMarker(): THREE.Group {
   const g = new THREE.Group();
@@ -78,14 +92,17 @@ export class SeatLayer {
   private readonly color = new THREE.Color();
   private readonly ref: SeatRef = { section: 0, row: 0, seat: 0 };
   private readonly tmp = new THREE.Vector3();
-  private readonly near = chairGeometry(true);
-  private readonly far = chairGeometry(false);
+  private readonly near = chairGeometry('near');
+  private readonly chair = chairGeometry('far');
+  private readonly card = chairGeometry('card');
+  private far = this.chair;
+  private nearDistance = SEAT_NEAR;
   private readonly centres: THREE.Vector3[];
 
   constructor(private readonly stadium: Stadium) {
     this.group.name = 'seats';
     this.centres = stadium.meta.map((m) => new THREE.Vector3(...m.centre));
-    const geometry = this.far;
+    const geometry = this.chair;
     const material = new THREE.MeshStandardMaterial({ roughness: 0.55, metalness: 0.05 });
     const m4 = new THREE.Matrix4();
     const q = new THREE.Quaternion();
@@ -119,12 +136,21 @@ export class SeatLayer {
     };
   }
 
+  /**
+   * How much detail to spend: sections within `nearDistance` metres (past their edge) get the
+   * detailed chair, the rest the 4-triangle chair, or the 2-triangle card when `card` is set.
+   */
+  setDetail(nearDistance: number, card: boolean): void {
+    this.nearDistance = nearDistance;
+    this.far = card ? this.card : this.chair;
+  }
+
   /** Per-frame: swap each section between detailed and far chairs by camera distance. */
   updateLod(camera: THREE.Camera): void {
     const p = camera.position;
     for (let i = 0; i < this.meshes.length; i++) {
       const mesh = this.meshes[i];
-      const want = p.distanceTo(this.centres[i]) - this.stadium.meta[i].radius < LOD_DISTANCE ? this.near : this.far;
+      const want = p.distanceTo(this.centres[i]) - this.stadium.meta[i].radius < this.nearDistance ? this.near : this.far;
       if (mesh.geometry !== want) mesh.geometry = want;
     }
   }

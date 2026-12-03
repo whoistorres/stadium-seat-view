@@ -159,10 +159,10 @@ async function boot(): Promise<void> {
 
   lighting.setTime(store.get().timeOfDay);
   const resolution = new AdaptiveResolution(ctx.renderer);
-  applyQuality(store.get().quality, resolution, lighting, crowd);
+  applyQuality(store.get().quality, resolution, lighting, crowd, seats);
   store.subscribe((s, p) => {
     if (s.timeOfDay !== p.timeOfDay) lighting.setTime(s.timeOfDay);
-    if (s.quality !== p.quality) applyQuality(s.quality, resolution, lighting, crowd);
+    if (s.quality !== p.quality) applyQuality(s.quality, resolution, lighting, crowd, seats);
     if (s.fov !== p.fov) cameraController.setSeatFov(s.fov);
     if (s.aim !== p.aim) cameraController.setAim(s.aim);
   });
@@ -215,6 +215,9 @@ async function boot(): Promise<void> {
         ? `${Math.round(resolution.scale * 100)}% res`
         : '';
   });
+  // Once the first frames are up, get the other time of day's materials compiling.
+  const whenIdle = window.requestIdleCallback ?? ((f: () => void) => setTimeout(f, 1000));
+  whenIdle(() => lighting.prewarm(ctx.scene, ctx.camera));
 
   if (import.meta.env.DEV) {
     /** Jump straight into a seat view without animating, for repeatable screenshots. */
