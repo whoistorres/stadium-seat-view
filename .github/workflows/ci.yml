@@ -46,3 +46,25 @@ jobs:
           name: webkit-report
           path: playwright-report/
           retention-days: 14
+
+  # The same smoke test in Firefox, on Linux (no GPU there, so WebGL is drawn in software).
+  firefox:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Install Firefox
+        run: npx playwright install --with-deps firefox
+      - name: Firefox smoke test
+        run: npm run test:firefox
+      - name: Keep the report and screenshots
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: firefox-report
+          path: playwright-report/
+          retention-days: 14

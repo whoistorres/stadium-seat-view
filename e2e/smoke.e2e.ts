@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { VENUES } from '../playwright.config';
 
 /*
- * Smoke test in WebKit (Safari's engine): each venue loads, WebGL draws the stadium, a seat view
+ * Smoke test in WebKit (Safari's engine) and Firefox: each venue loads, WebGL draws the stadium, a seat view
  * opens from a shared link and closes again, and the day/evening and Low/High switches work, with
  * no errors on the page. Screenshots of each step are attached to the report.
  */
@@ -55,9 +55,9 @@ function frameStats(page: Page): Promise<Stats> {
   });
 }
 
-/** Waits until the camera has finished flying. */
+/** Waits until the camera has finished flying (slow where WebGL is drawn in software). */
 async function settle(page: Page): Promise<void> {
-  await page.waitForFunction(() => !(window as unknown as { __stadium: { cameraController: { busy: boolean } } }).__stadium.cameraController.busy, null, { timeout: 30_000 });
+  await page.waitForFunction(() => !(window as unknown as { __stadium: { cameraController: { busy: boolean } } }).__stadium.cameraController.busy, null, { timeout: 60_000 });
 }
 
 async function snap(page: Page, name: string): Promise<void> {
@@ -66,7 +66,7 @@ async function snap(page: Page, name: string): Promise<void> {
 
 for (const [venue, url] of Object.entries(VENUES)) {
   test.describe(venue, () => {
-    test('loads, draws, opens a seat view and switches the lighting and quality', async ({ page }, info) => {
+    test('loads, draws, opens a seat view and switches the lighting and quality', async ({ page }) => {
       const errors = watchErrors(page);
       await boot(page, url);
       await settle(page);
@@ -78,8 +78,8 @@ for (const [venue, url] of Object.entries(VENUES)) {
       expect(overview.green).toBeGreaterThan(0.02);
       await snap(page, 'overview');
 
-      // Phones start on Low; a desktop window this size on High.
-      const phone = info.project.name.includes('iphone');
+      // Phones and phone-sized windows start on Low; a desktop window this size on High.
+      const phone = (page.viewportSize()?.width ?? 1280) < 820;
       await expect(page.getByRole('radio', { name: phone ? 'low' : 'high' })).toBeChecked();
 
       // A shared seat link opens that seat's view.
@@ -98,19 +98,20 @@ for (const [venue, url] of Object.entries(VENUES)) {
       expect(seat.colours).toBeGreaterThan(30);
       await snap(page, `seat ${id}`);
 
-      // Evening, then back to day.
-      await page.getByText('Evening', { exact: true }).click();
+      // Evening, then back to day. Each switch is a transparent radio over its label, so check the
+      // radio itself (Firefox reports the radio, not the label text, as what is under the pointer).
+      await page.getByRole('radio', { name: 'evening' }).check();
       await expect(page.getByRole('radio', { name: 'evening' })).toBeChecked();
       const evening = await frameStats(page);
       expect(evening.lost).toBe(false);
       expect(evening.colours).toBeGreaterThan(20);
       await snap(page, 'seat, evening');
-      await page.getByText('Day', { exact: true }).click();
+      await page.getByRole('radio', { name: 'day' }).check();
 
       // The other quality, then back.
-      await page.getByText(phone ? 'High' : 'Low', { exact: true }).click();
+      await page.getByRole('radio', { name: phone ? 'high' : 'low' }).check();
       expect((await frameStats(page)).colours).toBeGreaterThan(30);
-      await page.getByText(phone ? 'Low' : 'High', { exact: true }).click();
+      await page.getByRole('radio', { name: phone ? 'low' : 'high' }).check();
 
       // Back to the overview.
       await page.getByRole('button', { name: /back to overview/i }).click();

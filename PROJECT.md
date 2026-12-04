@@ -45,7 +45,7 @@ The generator is driven by a config file per venue. Each stand can have its own 
 - Not tested on:
   - real phones
   - other GPUs
-  - Firefox, or Safari itself (WebKit, Safari's engine, is smoke-tested: see section 8)
+  - Firefox or Safari themselves (Playwright's Firefox and WebKit builds are smoke-tested: see section 8)
   - screens faster than 60 Hz
   - with a screen reader
 
@@ -62,9 +62,10 @@ npm run build        # type-check + static build into dist/
 npm run preview      # serve dist/
 npm test             # Vitest: generators, tickets, adaptive resolution
 npm run test:webkit  # Playwright smoke test in WebKit (Safari's engine)
+npm run test:firefox # the same smoke test in Firefox
 ```
 
-GitHub Actions ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs the type check, the tests and a build on every push to `main` and every pull request, and fails if the build would change the committed `public/data` files. A second job runs the WebKit smoke test on a macOS runner.
+GitHub Actions ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs the type check, the tests and a build on every push to `main` and every pull request, and fails if the build would change the committed `public/data` files. Two more jobs run the browser smoke test: WebKit on a macOS runner, Firefox on a Linux one.
 
 Starting the dev server or a build regenerates `public/data/stadium.json` and `public/data/tickets.json` from a config. `STADIUM_CONFIG=<name>` picks one from [`src/config/index.ts`](src/config/index.ts) (default: [`src/config/stadiumConfig.ts`](src/config/stadiumConfig.ts)); in PowerShell, `$env:STADIUM_CONFIG='st-james-park'; npm run dev`. Only the default config is written to `public/data`; any other is served from memory in dev and written to `dist/data` in a build, so a venue preview can't leave its data behind to be committed. Set `STADIUM_DATA=external` to keep hand-supplied data instead.
 
@@ -315,6 +316,7 @@ After the six phases the project went under git and onto GitHub, and work moved 
 | 2026-12-03 | Buildings round St James' Park | 142 OpenStreetMap buildings within 360 m, as flat-roofed blocks coloured by use, placed from the stadium's own OSM outline (`scripts/osm-surroundings.mjs`); any that would touch the stadium are left out. They darken in the evening, block seat picks behind them and keep the free camera above them |
 | 2026-12-03 | Phone-sized check | Emulated phone on St James' Park: Low now draws far seats as 2-triangle cards and keeps detailed chairs within 35 m; floodlight spotlights are left out by day at every quality (19–29% of a phone-sized frame) and the evening materials compile in the background (first switch 390 ms → 41 ms) |
 | 2026-12-04 | WebKit smoke test | Playwright test in WebKit (Safari's engine) for both venues at desktop and iPhone sizes, run locally and on a macOS CI runner; `THREE.Clock` swapped for `THREE.Timer` |
+| 2026-12-04 | Firefox smoke test | The same Playwright test in Firefox at desktop and phone size, run locally and on a Linux CI runner; the test now checks the Day/Evening and Low/High radios themselves rather than clicking their labels |
 
 Mid-project the files moved from a temporary workspace into `C:\Users\berni\stadium project`. The stylesheet had to be copied across by hand, and the dev server had to be started from the new folder by hand because the preview tool kept using the old one.
 
@@ -412,6 +414,14 @@ Chromium's phone emulation (375×812, Pixel 8 user agent, touch) on the same lap
 - **Found and fixed:** `THREE.Clock` is deprecated in three 0.187 and warned on every load (in every browser); replaced with `THREE.Timer`.
 - **Not covered:** Safari itself (its graphics stack differs from Playwright's WebKit builds), real iPhones and iPads, touch gestures beyond taps.
 
+### Firefox, 2026-12-04
+`npm run test:firefox` runs the same test in Playwright's Firefox build (159.0 here, about 350 MB unpacked) at desktop size (1280×800) and in a phone-sized touch window (390×844; Firefox can't emulate a phone's pixel ratio or user agent, so this checks the small layout and the Low start, not a phone browser). WebGL is forced on, since headless Firefox may refuse it on a machine without a GPU.
+- **Windows (this laptop):** 4 of 4 pass (about 1.5 min), and again on three repeat runs. The screenshots match WebKit's. Headless Firefox drew through ANGLE on the laptop's Intel GPU at about 12 fps on St James' Park High, with odd frames up to 2 s; fine for a smoke test, not a speed measure.
+- **CI:** runs on a Linux runner, where WebGL is drawn in software, so the test and camera-flight waits are long (2 min and 1 min). The report is kept as the `firefox-report` artifact.
+- **Found and fixed (in the test):** each Day/Evening and Low/High switch is a transparent radio laid over its label, and Firefox reports the radio, not the label, as what is under the pointer, so clicking the label text timed out. The test now checks the radio itself; the page was fine.
+- **Open:** WebKit and then Firefox in one Playwright run sometimes failed on St James' Park (a refused connection to its dev server once, flights slow enough to time out twice), though each browser passes on its own, also run straight after the other. Not pinned down; `npm run test:browsers` runs them one after the other as separate runs, and CI runs them as separate jobs.
+- **Not covered:** Firefox for Android, and Firefox's own GPU path on other machines (only ANGLE on Intel here).
+
 ### Keyboard and accessibility
 - Logical tab order, visible focus everywhere, clean accessible names for every control.
 - Picking a seat fully by keyboard works.
@@ -462,7 +472,7 @@ Chromium's phone emulation (375×812, Pixel 8 user agent, touch) on the same lap
 - real displays faster than 60 Hz (the controller is tested only against a simulated 144 Hz display and GPU)
 - other GPUs
 - real high-DPI monitors (only emulated)
-- Firefox, and Safari itself: only its engine, WebKit, is tested (Playwright's builds, on Windows here and macOS in CI)
+- Firefox and Safari themselves: only Playwright's Firefox and WebKit builds are tested (on Windows here; Linux and macOS in CI)
 - real phones and touch gestures
 - an actual screen reader
 
@@ -514,7 +524,7 @@ rather than selling a standalone viewer to top clubs.
 **To make it a product**
 1. Model one real stadium end to end, from a CAD/CSV export or a laser scan, and compare the seat views with photos taken from real seats. (St James' Park is a first step from public data.)
 2. Build an adapter for one ticketing platform's API: live availability, holds and a hand-off to checkout.
-3. Test on real phones (mid-range Android, iPhone) and in Safari and Firefox. Low has had a first pass from an emulated phone (section 8, "Phone-sized check"); real devices may show more to tune.
+3. Test on real phones (mid-range Android, iPhone) and in Safari and Firefox themselves (their engines pass a smoke test). Low has had a first pass from an emulated phone (section 8, "Phone-sized check"); real devices may show more to tune.
 4. Commission an outside accessibility audit and screen-reader testing.
 5. Add privacy-respecting analytics (seat previews leading to purchases) to support an A/B test.
 
@@ -537,7 +547,7 @@ rather than selling a standalone viewer to top clubs.
 | [src/config/venues/stJamesParkSurroundings.ts](src/config/venues/stJamesParkSurroundings.ts) | Buildings round St James' Park (generated; ODbL) |
 | [scripts/osm-surroundings.mjs](scripts/osm-surroundings.mjs) | Turns an Overpass answer into those buildings |
 | [plugins/stadiumDataPlugin.ts](plugins/stadiumDataPlugin.ts) | Generates the data files at startup |
-| [e2e/smoke.e2e.ts](e2e/smoke.e2e.ts), [playwright.config.ts](playwright.config.ts) | WebKit smoke test (`npm run test:webkit`) |
+| [e2e/smoke.e2e.ts](e2e/smoke.e2e.ts), [playwright.config.ts](playwright.config.ts) | Browser smoke test in WebKit and Firefox (`npm run test:webkit`, `npm run test:firefox`) |
 | [src/data/](src/data/) | Generators, loaders, types, seat IDs |
 | [src/scene/](src/scene/) | Everything drawn in 3D, plus quality and adaptive resolution |
 | [src/camera/cameraController.ts](src/camera/cameraController.ts) | Orbit, section and seat views, flights |
