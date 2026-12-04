@@ -3,3 +3,5 @@ dist/
 *.log
 .claude/settings.local.json
 public/data/*.tmp
+test-results/
+playwright-report/

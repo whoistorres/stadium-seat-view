@@ -190,10 +190,11 @@ async function boot(): Promise<void> {
   // replaceState never fires this, so it only reacts to links pasted or followed in the same tab.
   window.addEventListener('hashchange', () => openFromHash(decodeURIComponent(location.hash.slice(1)) || null));
 
-  const clock = new THREE.Clock();
+  const timer = new THREE.Timer();
   let last = performance.now();
   ctx.renderer.setAnimationLoop((now) => {
     const dt = Math.min(0.1, (now - last) / 1000);
+    timer.update(now);
     last = now;
     cameraController.update(dt);
     pointer.update();
@@ -203,7 +204,7 @@ async function boot(): Promise<void> {
     const s = store.get();
     seats.flush(s);
     crowd.hideSeat(s.mode === 'seat' ? s.selectedSeat : null);
-    seats.updateMarker(s.selectedSeat, s.mode !== 'seat', ctx.camera, clock.getElapsedTime());
+    seats.updateMarker(s.selectedSeat, s.mode !== 'seat', ctx.camera, timer.getElapsed());
     labels.group.visible = s.showLabels && s.mode !== 'seat';
     if (labels.group.visible) labels.update(ctx.camera);
     ctx.renderer.render(ctx.scene, ctx.camera);

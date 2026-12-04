@@ -36,8 +36,9 @@ Other scripts:
 | `npm run preview` | Serves `dist/` locally |
 | `npm run typecheck` | `tsc --noEmit` only |
 | `npm test` | Runs the tests in `tests/` once (Vitest) |
+| `npm run test:webkit` | Smoke test in WebKit, Safari's engine (Playwright, `e2e/`): both venues load and draw, a shared seat link opens its view, day/evening and Low/High work, no page errors; desktop and iPhone sizes. Needs `npx playwright install webkit` once (about 180 MB unpacked) |
 
-GitHub Actions runs the type check, the tests and a build on every push to `main` and every pull request, and fails if the build would change the committed `public/data` files (a config edited without regenerating them).
+GitHub Actions runs the type check, the tests and a build on every push to `main` and every pull request, and fails if the build would change the committed `public/data` files (a config edited without regenerating them). A second job runs the WebKit smoke test on macOS, the closest to Safari that CI offers, and keeps its report and screenshots as the `webkit-report` artifact.
 
 The site is fully static: `dist/` can be hosted on any file server or CDN.
 

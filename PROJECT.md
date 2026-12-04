@@ -45,7 +45,7 @@ The generator is driven by a config file per venue. Each stand can have its own 
 - Not tested on:
   - real phones
   - other GPUs
-  - Firefox or Safari
+  - Firefox, or Safari itself (WebKit, Safari's engine, is smoke-tested: see section 8)
   - screens faster than 60 Hz
   - with a screen reader
 
@@ -61,9 +61,10 @@ npm run dev          # http://localhost:5173
 npm run build        # type-check + static build into dist/
 npm run preview      # serve dist/
 npm test             # Vitest: generators, tickets, adaptive resolution
+npm run test:webkit  # Playwright smoke test in WebKit (Safari's engine)
 ```
 
-GitHub Actions ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs the type check, the tests and a build on every push to `main` and every pull request, and fails if the build would change the committed `public/data` files.
+GitHub Actions ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs the type check, the tests and a build on every push to `main` and every pull request, and fails if the build would change the committed `public/data` files. A second job runs the WebKit smoke test on a macOS runner.
 
 Starting the dev server or a build regenerates `public/data/stadium.json` and `public/data/tickets.json` from a config. `STADIUM_CONFIG=<name>` picks one from [`src/config/index.ts`](src/config/index.ts) (default: [`src/config/stadiumConfig.ts`](src/config/stadiumConfig.ts)); in PowerShell, `$env:STADIUM_CONFIG='st-james-park'; npm run dev`. Only the default config is written to `public/data`; any other is served from memory in dev and written to `dist/data` in a build, so a venue preview can't leave its data behind to be committed. Set `STADIUM_DATA=external` to keep hand-supplied data instead.
 
@@ -313,6 +314,7 @@ After the six phases the project went under git and onto GitHub, and work moved 
 | 2026-12-02 | Handrails, vomitories and a players' tunnel | Handrails down aisles steeper than 25°. Tunnel mouths coming up through a tier's seats (`vomitories` on a tier: from row 9 of the default lower tier, at every other aisle of the straight stands), with walls, guard rails and a dark mouth; the aisle stairs stop at them and carry on behind. A players' tunnel at halfway behind the dugouts with an extendable canopy (`details.playersTunnel`, on by default); the ad boards stop for it. Seats the openings take are left out of the data: default 54,448 → 54,244, St James' Park 52,681 → 52,645 |
 | 2026-12-03 | Buildings round St James' Park | 142 OpenStreetMap buildings within 360 m, as flat-roofed blocks coloured by use, placed from the stadium's own OSM outline (`scripts/osm-surroundings.mjs`); any that would touch the stadium are left out. They darken in the evening, block seat picks behind them and keep the free camera above them |
 | 2026-12-03 | Phone-sized check | Emulated phone on St James' Park: Low now draws far seats as 2-triangle cards and keeps detailed chairs within 35 m; floodlight spotlights are left out by day at every quality (19–29% of a phone-sized frame) and the evening materials compile in the background (first switch 390 ms → 41 ms) |
+| 2026-12-04 | WebKit smoke test | Playwright test in WebKit (Safari's engine) for both venues at desktop and iPhone sizes, run locally and on a macOS CI runner; `THREE.Clock` swapped for `THREE.Timer` |
 
 Mid-project the files moved from a temporary workspace into `C:\Users\berni\stadium project`. The stylesheet had to be copied across by hand, and the dev server had to be started from the new folder by hand because the preview tool kept using the old one.
 
@@ -403,6 +405,13 @@ Chromium's phone emulation (375×812, Pixel 8 user agent, touch) on the same lap
 - **Result:** triangles down 18–30% per view (overview 285k → 220k, Level 7 back row 350k → 244k). The heaviest view (Level 7 back row) went from 11.5 to 9.8 ms a frame at 1× pixel ratio and from 19.1 to 12.5 ms at 2×, measured on this GPU with each frame forced to finish. Far seats as cards look the same as chairs at phone size (screenshots compared), lit to match the backrest a chair mostly shows.
 - **Still to do on real phones:** frame rate, heat and battery on a mid-range Android and an iPhone, and Safari.
 
+### WebKit (Safari's engine), 2026-12-04
+`npm run test:webkit` drives Playwright's WebKit build (27.2 here) through each venue at desktop size (1280×800) and as an iPhone 13 (touch, 3× pixel ratio): load, read a drawn frame back from WebGL (context alive, more than 30 colours, pitch green in the overview), open a seat view from a shared `#S-...` link, switch to evening and back, flip Low/High, return to the overview, and fail on any page or console error. Screenshots of each step go into the report.
+- **Windows (this laptop):** 4 of 4 pass (about 50 s). The screenshots show the stands, crowd, buildings and evening lighting drawn correctly. Frame rates there mean nothing: headless WebKit on Windows draws in software.
+- **CI:** the same test runs on a macOS runner; the report and screenshots are kept as the `webkit-report` artifact.
+- **Found and fixed:** `THREE.Clock` is deprecated in three 0.187 and warned on every load (in every browser); replaced with `THREE.Timer`.
+- **Not covered:** Safari itself (its graphics stack differs from Playwright's WebKit builds), real iPhones and iPads, touch gestures beyond taps.
+
 ### Keyboard and accessibility
 - Logical tab order, visible focus everywhere, clean accessible names for every control.
 - Picking a seat fully by keyboard works.
@@ -453,7 +462,7 @@ Chromium's phone emulation (375×812, Pixel 8 user agent, touch) on the same lap
 - real displays faster than 60 Hz (the controller is tested only against a simulated 144 Hz display and GPU)
 - other GPUs
 - real high-DPI monitors (only emulated)
-- Firefox and Safari
+- Firefox, and Safari itself: only its engine, WebKit, is tested (Playwright's builds, on Windows here and macOS in CI)
 - real phones and touch gestures
 - an actual screen reader
 
@@ -528,6 +537,7 @@ rather than selling a standalone viewer to top clubs.
 | [src/config/venues/stJamesParkSurroundings.ts](src/config/venues/stJamesParkSurroundings.ts) | Buildings round St James' Park (generated; ODbL) |
 | [scripts/osm-surroundings.mjs](scripts/osm-surroundings.mjs) | Turns an Overpass answer into those buildings |
 | [plugins/stadiumDataPlugin.ts](plugins/stadiumDataPlugin.ts) | Generates the data files at startup |
+| [e2e/smoke.e2e.ts](e2e/smoke.e2e.ts), [playwright.config.ts](playwright.config.ts) | WebKit smoke test (`npm run test:webkit`) |
 | [src/data/](src/data/) | Generators, loaders, types, seat IDs |
 | [src/scene/](src/scene/) | Everything drawn in 3D, plus quality and adaptive resolution |
 | [src/camera/cameraController.ts](src/camera/cameraController.ts) | Orbit, section and seat views, flights |

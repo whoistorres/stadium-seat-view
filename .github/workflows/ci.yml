@@ -23,3 +23,26 @@ jobs:
         run: npx vite build
       - name: Committed data matches the default config
         run: git diff --exit-code public/data
+
+  # Smoke test in WebKit, Safari's engine, on macOS: both venues load and draw, a seat view opens
+  # from a shared link, and the lighting and quality switches work (desktop and iPhone sizes).
+  webkit:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Install WebKit
+        run: npx playwright install webkit
+      - name: WebKit smoke test
+        run: npm run test:webkit
+      - name: Keep the report and screenshots
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: webkit-report
+          path: playwright-report/
+          retention-days: 14
