@@ -3,7 +3,7 @@ import { defineConfig, devices } from '@playwright/test';
 /**
  * Browser smoke tests in WebKit, the engine Safari uses (`npm run test:webkit`), and Firefox
  * (`npm run test:firefox`). Locally they use Playwright's own builds; CI runs WebKit on macOS
- * (closer to real Safari) and Firefox on Linux.
+ * (closer to real Safari) and Firefox there too.
  * Each venue gets its own dev server, so the St James' Park data is served from memory and never
  * written over the committed `public/data`.
  */
@@ -19,20 +19,21 @@ export default defineConfig({
   testDir: 'e2e',
   testMatch: '**/*.e2e.ts',
   outputDir: 'test-results',
-  // Building a venue and compiling its shaders takes a few seconds, more on a CI runner; Linux CI
-  // has no GPU, so Firefox draws in software there and camera flights take far longer.
+  // Building a venue and compiling its shaders takes a few seconds, more on a CI runner, and camera
+  // flights take far longer where WebGL is drawn in software.
   timeout: 120_000,
   expect: { timeout: 30_000 },
   fullyParallel: false,
   workers: 1,
   retries: CI ? 1 : 0,
-  reporter: CI ? [['list'], ['html', { open: 'never' }]] : 'list',
+  // In CI, `github` also turns failures into annotations on the run, readable without signing in.
+  reporter: CI ? [['list'], ['github'], ['html', { open: 'never' }]] : 'list',
   use: { screenshot: 'only-on-failure', trace: 'retain-on-failure' },
   projects: [
     { name: 'webkit-desktop', use: { ...devices['Desktop Safari'], viewport: { width: 1280, height: 800 } } },
     { name: 'webkit-iphone', use: { ...devices['iPhone 13'] } },
     // Firefox can't emulate a phone (no isMobile), so its small project is just a phone-sized touch
-    // window. Headless Firefox on Linux may refuse WebGL on a GPU-less runner unless forced.
+    // window. WebGL is forced on in case Firefox's blocklist turns it off for a software renderer.
     {
       name: 'firefox-desktop',
       use: { ...devices['Desktop Firefox'], viewport: { width: 1280, height: 800 }, launchOptions: { firefoxUserPrefs: { 'webgl.force-enabled': true } } },
