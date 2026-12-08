@@ -59,7 +59,7 @@ type Camera = { cameraController: { busy: boolean; update(dt: number): void } };
 
 /**
  * Waits until the camera has finished flying. A flight moves on at most 0.1 s per drawn frame, so
- * where frames take seconds (Firefox on the macOS CI runner) it would take minutes: after 20 s the
+ * where frames take seconds (Firefox on a CI runner with no GPU) it would take minutes: after 20 s the
  * rest of the flight, and any queued after it, is stepped through directly.
  */
 async function settle(page: Page): Promise<void> {

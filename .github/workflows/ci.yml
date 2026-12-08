@@ -47,10 +47,11 @@ jobs:
           path: playwright-report/
           retention-days: 14
 
-  # The same smoke test in Firefox. On macOS too: on the GPU-less Linux runner the test failed at
-  # once on every venue (most likely no WebGL 2 for headless Firefox there).
+  # The same smoke test in Firefox, on Linux in a virtual display (xvfb) rather than headless:
+  # headless Firefox failed there at once on every venue (most likely no WebGL), and on the macOS
+  # runner Firefox took 3.5-8.4 s a frame. In a display WebGL goes through Mesa's software renderer.
   firefox:
-    runs-on: macos-latest
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -59,9 +60,9 @@ jobs:
           cache: npm
       - run: npm ci
       - name: Install Firefox
-        run: npx playwright install firefox
+        run: npx playwright install --with-deps firefox
       - name: Firefox smoke test
-        run: npm run test:firefox
+        run: xvfb-run -a npm run test:firefox -- --headed
       - name: Keep the report and screenshots
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4

@@ -3,7 +3,7 @@ import { defineConfig, devices } from '@playwright/test';
 /**
  * Browser smoke tests in WebKit, the engine Safari uses (`npm run test:webkit`), and Firefox
  * (`npm run test:firefox`). Locally they use Playwright's own builds; CI runs WebKit on macOS
- * (closer to real Safari) and Firefox there too.
+ * (closer to real Safari) and Firefox on Linux, in a virtual display.
  * Each venue gets its own dev server, so the St James' Park data is served from memory and never
  * written over the committed `public/data`.
  */
@@ -19,8 +19,8 @@ export default defineConfig({
   testDir: 'e2e',
   testMatch: '**/*.e2e.ts',
   outputDir: 'test-results',
-  // Building a venue and compiling its shaders takes a few seconds, more on a CI runner. Firefox on
-  // the macOS runner draws a frame in seconds, not milliseconds, so CI allows far longer.
+  // Building a venue and compiling its shaders takes a few seconds, more on a CI runner, where
+  // Firefox draws WebGL in software, so CI allows far longer.
   timeout: CI ? 300_000 : 120_000,
   expect: { timeout: 30_000 },
   fullyParallel: false,
