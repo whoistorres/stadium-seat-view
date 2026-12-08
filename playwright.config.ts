@@ -13,15 +13,15 @@ export const VENUES = {
 } as const;
 
 // Node's `process`, without pulling @types/node into the app's type check.
-const CI = !!(globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env.CI;
+export const CI = !!(globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env.CI;
 
 export default defineConfig({
   testDir: 'e2e',
   testMatch: '**/*.e2e.ts',
   outputDir: 'test-results',
-  // Building a venue and compiling its shaders takes a few seconds, more on a CI runner, and camera
-  // flights take far longer where WebGL is drawn in software.
-  timeout: 120_000,
+  // Building a venue and compiling its shaders takes a few seconds, more on a CI runner. Firefox on
+  // the macOS runner draws a frame in seconds, not milliseconds, so CI allows far longer.
+  timeout: CI ? 300_000 : 120_000,
   expect: { timeout: 30_000 },
   fullyParallel: false,
   workers: 1,

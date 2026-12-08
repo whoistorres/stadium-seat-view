@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { VENUES } from '../playwright.config';
+import { CI, VENUES } from '../playwright.config';
 
 /*
  * Smoke test in WebKit (Safari's engine) and Firefox: each venue loads, WebGL draws the stadium, a seat view
@@ -55,9 +55,46 @@ function frameStats(page: Page): Promise<Stats> {
   });
 }
 
-/** Waits until the camera has finished flying (slow where WebGL is drawn in software). */
+type Camera = { cameraController: { busy: boolean; update(dt: number): void } };
+
+/**
+ * Waits until the camera has finished flying. A flight moves on at most 0.1 s per drawn frame, so
+ * where frames take seconds (Firefox on the macOS CI runner) it would take minutes: after 20 s the
+ * rest of the flight, and any queued after it, is stepped through directly.
+ */
 async function settle(page: Page): Promise<void> {
-  await page.waitForFunction(() => !(window as unknown as { __stadium: { cameraController: { busy: boolean } } }).__stadium.cameraController.busy, null, { timeout: 60_000 });
+  try {
+    await page.waitForFunction(() => !(window as unknown as { __stadium: Camera }).__stadium.cameraController.busy, null, { timeout: 20_000 });
+    return;
+  } catch {
+    // Too slow to fly in real time: finish it below.
+  }
+  const stillBusy = await page.evaluate(() => {
+    const c = (window as unknown as { __stadium: Camera }).__stadium.cameraController;
+    for (let i = 0; i < 10 && c.busy; i++) c.update(10);
+    return c.busy;
+  });
+  expect(stillBusy).toBe(false);
+}
+
+/**
+ * In CI, reports the WebGL renderer and the time per drawn frame as a GitHub annotation (a
+ * `::notice` line in the output), readable on the run without signing in.
+ */
+async function reportRenderer(page: Page): Promise<void> {
+  if (!CI) return;
+  const { renderer, ms } = await page.evaluate(async () => {
+    const gl = (window as unknown as { __stadium: { ctx: { renderer: import('three').WebGLRenderer } } }).__stadium.ctx.renderer.getContext();
+    const info = gl.getExtension('WEBGL_debug_renderer_info');
+    const renderer = String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
+    const frame = () => new Promise<number>((r) => requestAnimationFrame(r));
+    const t0 = await frame();
+    let t = t0;
+    for (let i = 0; i < 3; i++) t = await frame();
+    return { renderer, ms: Math.round((t - t0) / 3) };
+  });
+  const where = `${test.info().project.name} ${test.info().titlePath[1]}`;
+  console.log(`::notice title=WebGL (${where})::${renderer}, ${ms} ms a frame`);
 }
 
 async function snap(page: Page, name: string): Promise<void> {
@@ -69,6 +106,7 @@ for (const [venue, url] of Object.entries(VENUES)) {
     test('loads, draws, opens a seat view and switches the lighting and quality', async ({ page }) => {
       const errors = watchErrors(page);
       await boot(page, url);
+      await reportRenderer(page);
       await settle(page);
 
       // Overview: something drew, including the pitch.
