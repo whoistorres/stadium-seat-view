@@ -65,7 +65,7 @@ npm run test:webkit  # Playwright smoke test in WebKit (Safari's engine)
 npm run test:firefox # the same smoke test in Firefox
 ```
 
-GitHub Actions ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs the type check, the tests and a build on every push to `main` and every pull request, and fails if the build would change the committed `public/data` files. Two more jobs run the browser smoke test: WebKit on a macOS runner, Firefox on a Linux one.
+GitHub Actions ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs the type check, the tests and a build on every push to `main` and every pull request, and fails if the build would change the committed `public/data` files. Two more jobs run the browser smoke test: WebKit on a macOS runner, Firefox on a Linux one (in a virtual display, see section 8).
 
 Starting the dev server or a build regenerates `public/data/stadium.json` and `public/data/tickets.json` from a config. `STADIUM_CONFIG=<name>` picks one from [`src/config/index.ts`](src/config/index.ts) (default: [`src/config/stadiumConfig.ts`](src/config/stadiumConfig.ts)); in PowerShell, `$env:STADIUM_CONFIG='st-james-park'; npm run dev`. Only the default config is written to `public/data`; any other is served from memory in dev and written to `dist/data` in a build, so a venue preview can't leave its data behind to be committed. Set `STADIUM_DATA=external` to keep hand-supplied data instead.
 
@@ -317,6 +317,7 @@ After the six phases the project went under git and onto GitHub, and work moved 
 | 2026-12-03 | Phone-sized check | Emulated phone on St James' Park: Low now draws far seats as 2-triangle cards and keeps detailed chairs within 35 m; floodlight spotlights are left out by day at every quality (19–29% of a phone-sized frame) and the evening materials compile in the background (first switch 390 ms → 41 ms) |
 | 2026-12-04 | WebKit smoke test | Playwright test in WebKit (Safari's engine) for both venues at desktop and iPhone sizes, run locally and on a macOS CI runner; `THREE.Clock` swapped for `THREE.Timer` |
 | 2026-12-04 | Firefox smoke test | The same Playwright test in Firefox at desktop and phone size, run locally and on a Linux CI runner; the test now checks the Day/Evening and Low/High radios themselves rather than clicking their labels |
+| 2026-12-08 | Firefox CI job fixed | The first CI runs failed. Headless Firefox on the Linux runner failed at once (most likely no WebGL); on the macOS runner it drew, but at 3.5–8.4 s a frame. It now runs on Linux in a virtual display (`xvfb-run`, headed), where WebGL is drawn by Mesa's llvmpipe at 160–450 ms a frame: 4 of 4 pass in under 3 minutes. The test finishes a camera flight directly if it hasn't landed after 20 s, CI allows 5 minutes a test, and CI reports failures and the WebGL renderer as annotations on the run |
 
 Mid-project the files moved from a temporary workspace into `C:\Users\berni\stadium project`. The stylesheet had to be copied across by hand, and the dev server had to be started from the new folder by hand because the preview tool kept using the old one.
 
@@ -417,7 +418,7 @@ Chromium's phone emulation (375×812, Pixel 8 user agent, touch) on the same lap
 ### Firefox, 2026-12-04
 `npm run test:firefox` runs the same test in Playwright's Firefox build (159.0 here, about 350 MB unpacked) at desktop size (1280×800) and in a phone-sized touch window (390×844; Firefox can't emulate a phone's pixel ratio or user agent, so this checks the small layout and the Low start, not a phone browser). WebGL is forced on, since headless Firefox may refuse it on a machine without a GPU.
 - **Windows (this laptop):** 4 of 4 pass (about 1.5 min), and again on three repeat runs. The screenshots match WebKit's. Headless Firefox drew through ANGLE on the laptop's Intel GPU at about 12 fps on St James' Park High, with odd frames up to 2 s; fine for a smoke test, not a speed measure.
-- **CI:** runs on a Linux runner, where WebGL is drawn in software, so the test and camera-flight waits are long (2 min and 1 min). The report is kept as the `firefox-report` artifact.
+- **CI:** runs on a Linux runner in a virtual display (`xvfb-run`, headed), where Mesa's llvmpipe draws WebGL in software: 160–180 ms a frame at phone size, about 450 ms at 1280×800; 4 of 4 pass in 2.8 min. Headless Firefox there failed at once (most likely no WebGL), and on the macOS runner ("Apple M1") it drew at 3.5–8.4 s a frame, so desktop tests timed out. As a frame can take that long, the test finishes a camera flight directly if it hasn't landed after 20 s (a flight moves on at most 0.1 s per frame), and CI allows 5 minutes a test. In CI the test reports the WebGL renderer and time per frame, and Playwright's `github` reporter any failures, as annotations on the run, readable without signing in. The report is kept as the `firefox-report` artifact.
 - **Found and fixed (in the test):** each Day/Evening and Low/High switch is a transparent radio laid over its label, and Firefox reports the radio, not the label, as what is under the pointer, so clicking the label text timed out. The test now checks the radio itself; the page was fine.
 - **Open:** WebKit and then Firefox in one Playwright run sometimes failed on St James' Park (a refused connection to its dev server once, flights slow enough to time out twice), though each browser passes on its own, also run straight after the other. Not pinned down; `npm run test:browsers` runs them one after the other as separate runs, and CI runs them as separate jobs.
 - **Not covered:** Firefox for Android, and Firefox's own GPU path on other machines (only ANGLE on Intel here).
@@ -472,7 +473,7 @@ Chromium's phone emulation (375×812, Pixel 8 user agent, touch) on the same lap
 - real displays faster than 60 Hz (the controller is tested only against a simulated 144 Hz display and GPU)
 - other GPUs
 - real high-DPI monitors (only emulated)
-- Firefox and Safari themselves: only Playwright's Firefox and WebKit builds are tested (on Windows here; Linux and macOS in CI)
+- Firefox and Safari themselves: only Playwright's Firefox and WebKit builds are tested (on Windows here; WebKit on macOS and Firefox on Linux in CI)
 - real phones and touch gestures
 - an actual screen reader
 

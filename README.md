@@ -40,7 +40,7 @@ Other scripts:
 | `npm run test:firefox` | The same smoke test in Firefox, at desktop size and in a phone-sized touch window. Needs `npx playwright install firefox` once (about 350 MB unpacked) |
 | `npm run test:browsers` | Both, one after the other |
 
-GitHub Actions runs the type check, the tests and a build on every push to `main` and every pull request, and fails if the build would change the committed `public/data` files (a config edited without regenerating them). Two more jobs run the smoke test: WebKit on macOS, the closest to Safari that CI offers, and Firefox on Linux. Each keeps its report and screenshots as an artifact (`webkit-report`, `firefox-report`).
+GitHub Actions runs the type check, the tests and a build on every push to `main` and every pull request, and fails if the build would change the committed `public/data` files (a config edited without regenerating them). Two more jobs run the smoke test: WebKit on macOS, the closest to Safari that CI offers, and Firefox on Linux (in a virtual display: headless Firefox failed there, most likely for want of WebGL). Each keeps its report and screenshots as an artifact (`webkit-report`, `firefox-report`).
 
 The site is fully static: `dist/` can be hosted on any file server or CDN.
 
