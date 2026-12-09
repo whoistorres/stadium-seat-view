@@ -73,7 +73,7 @@ src/
     stadiumConfig.ts           Default stadium: all dimensions (the only file to edit for a different bowl)
     index.ts                   Named configs that STADIUM_CONFIG can pick from
     examples/fourStands.ts     Example of per-stand overrides
-    venues/                    Real venues (St James' Park and the buildings round it)
+    venues/                    Real venues (St James' Park; the buildings round it are kept but switched off)
   data/
     types.ts                   StadiumConfig, StadiumData, TicketData types
     generateStadium.ts         config -> StadiumData (pure, deterministic, no three.js)

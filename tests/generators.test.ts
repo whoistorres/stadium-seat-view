@@ -73,7 +73,7 @@ describe.each(Object.keys(stadiumConfigs))('venue %s', (name) => {
 describe('capacity', () => {
   it.each([
     ['default', 54244],
-    ['st-james-park', 52645],
+    ['st-james-park', 49118],
   ])('%s seats %i', (name, seats) => {
     expect(seatCount(generateStadium(stadiumConfigs[name]))).toBe(seats);
   });
@@ -125,11 +125,11 @@ describe('bands of blocks', () => {
     ).toThrow(/drop "blocks"/);
   });
 
-  it('lets a lone block cover both legs of a square corner', () => {
+  it('lets a lone block run all the way round a corner', () => {
     const sjp = generateStadium(stadiumConfigs['st-james-park']);
     const a = sjp.sections.find((s) => s.id === 'GWCA')!;
     const row = a.rows[0].seats;
-    // Seats on both legs: facing changes by about 90 degrees across the diagonal.
+    // Seats from one end of the corner to the other: facing turns by about 90 degrees.
     const turn = Math.abs(Math.atan2(Math.sin(row[0][4] - row[row.length - 1][4]), Math.cos(row[0][4] - row[row.length - 1][4])));
     expect(turn).toBeGreaterThan(1.2);
     // Numbered right to left, as everywhere at St James' Park.

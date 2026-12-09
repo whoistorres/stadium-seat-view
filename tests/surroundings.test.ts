@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { stadiumConfigs } from '../src/config/index.ts';
+import { stJamesParkSurroundings } from '../src/config/venues/stJamesParkSurroundings.ts';
 import { generateStadium } from '../src/data/generateStadium.ts';
 import { insideStadium, outlinePoints } from '../src/data/surroundings.ts';
 import type { ShellSpec, StadiumConfig, SurroundingBuilding } from '../src/data/types.ts';
@@ -18,12 +19,16 @@ const block = (x: number, z: number, w: number, height: number, extra: Partial<S
 const withAround = (surroundings: SurroundingBuilding[]): StadiumConfig => ({ ...base, exterior: { ...base.exterior, surroundings } });
 
 describe('buildings round the stadium', () => {
-  it("places St James' Park's OSM buildings clear of its walls", () => {
-    const shell = generateStadium(sjp).shell!;
-    const given = sjp.exterior!.surroundings!;
+  it("shows only the stadium at St James' Park", () => {
+    expect(generateStadium(sjp).shell!.surroundings).toBeUndefined();
+  });
+
+  it("places St James' Park's OSM buildings clear of its walls when turned on", () => {
+    const given = stJamesParkSurroundings;
+    const shell = generateStadium({ ...sjp, exterior: { ...sjp.exterior, surroundings: given } }).shell!;
     const kept = shell.surroundings!;
     expect(kept.length).toBeGreaterThan(100);
-    // Only the odd one is dropped, where the model's square corners stick out past the real ones.
+    // At most the odd one is dropped, where the model's fitted depths stick out past the real walls.
     expect(given.length - kept.length).toBeLessThanOrEqual(3);
     for (const b of kept) for (const [x, z] of outlinePoints(b)) expect(insideStadium(shell, x, z)).toBeLessThan(0);
     // Leazes Terrace stands right behind the East Stand (model +z): something within 15 m of its wall.

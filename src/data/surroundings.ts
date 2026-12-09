@@ -34,7 +34,7 @@ export function outlinePoints(b: SurroundingBuilding): Array<[number, number]> {
 
 /**
  * The buildings that stand clear of the stadium. A real venue's map won't line up exactly with
- * the model (square corners, fitted depths), so anything that would touch its walls is dropped
+ * the model (fitted depths, corner shapes), so anything that would touch its walls is dropped
  * rather than drawn through them. Checking the outline is enough, since no building is big
  * enough to wrap round the whole stadium.
  */

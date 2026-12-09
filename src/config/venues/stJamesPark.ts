@@ -1,5 +1,4 @@
 import type { BlockBand, RoofConfig, StadiumConfig, StandConfig, StandTier, TierConfig } from '../../data/types';
-import { stJamesParkSurroundings } from './stJamesParkSurroundings.ts';
 
 /*
  * St James' Park, Newcastle upon Tyne: an approximate model fitted to public data.
@@ -17,9 +16,11 @@ import { stJamesParkSurroundings } from './stJamesParkSurroundings.ts';
  * - Layout: Milburn Stand (west) and Leazes End (north) are two-tiered, with the upper tier
  *   wrapping their shared corner under one big cantilever roof. East Stand is single-tiered;
  *   Gallowgate End (south) is one bank split by a walkway (see gallowgateProfile). The other
- *   three corners are filled to the same height as the stand next to them.
- * - Capacity: the club gives 52,719 (August 2026); the model has about 52,700 (square corners,
- *   0.5 m seats). It has no executive box levels, media seats or wide stair landings.
+ *   three corners are filled to the same height as the stand next to them. All four corners
+ *   are round: in OSM each corner's outer wall is a quarter circle about the inner edge's corner.
+ * - Capacity: the club gives 52,719 (August 2026); the model has about 49,100 (0.5 m seats,
+ *   which seems to fit too few in each row). It has no executive box levels, media seats or
+ *   wide stair landings.
  * - Blocks: the club's own block map ("Seating Categories", newcastleunited.com, updated
  *   11 August 2026) gives every block's name and position. Its labels repeat between stands
  *   (an L7A in both the Milburn and the Leazes Stand), so each name here carries the stand
@@ -35,9 +36,9 @@ import { stJamesParkSurroundings } from './stJamesParkSurroundings.ts';
  *   roof is 64.5 m from the back wall to its front edge, a figure published for the real one.
  *
  * - Outside: glazed backs on the tall Milburn/Leazes stands, brick East Stand, clad Gallowgate.
- *   Chosen to read as St James' Park from the overview, not surveyed. The buildings round it
- *   (Leazes Terrace, the RVI, the university and the student blocks) are OSM footprints, placed
- *   from the same relation's inner edge: see stJamesParkSurroundings.ts.
+ *   Chosen to read as St James' Park from the overview, not surveyed. Only the stadium is shown:
+ *   the buildings round it are left out. Their OSM footprints are kept in
+ *   stJamesParkSurroundings.ts; `exterior: { surroundings: stJamesParkSurroundings }` brings them back.
  *
  * Mapping to the generator's compass pieces (the generator runs the pitch along X):
  * N = Milburn (real west), E = Leazes (real north), S = East Stand, W = Gallowgate (real south).
@@ -173,10 +174,11 @@ export const stJamesPark: StadiumConfig = {
   name: "St James' Park (approximate)",
   pitch: { length: 105, width: 68, runoffSide: 5, runoffEnd: 7 },
   bowl: {
-    // The real corners are filled in square: rows run straight on and meet at the diagonal.
-    // Corner sections split between the two legs; a lone block covers both.
+    // Round corners: in OSM the outer wall of every corner is a quarter circle about the inner
+    // edge's corner (radius about 30 m by the East Stand, 43 m Gallowgate-Milburn, 64 m
+    // Milburn-Leazes), roughly each corner's depth, so the rows curve round it.
     cornerRadius: 6,
-    corners: 'square',
+    corners: 'round',
     seatSpacing: 0.5,
     aisleWidth: 1.2,
     seatInset: 0.5,
@@ -196,7 +198,6 @@ export const stJamesPark: StadiumConfig = {
   details: {
     scoreboards: [{ stand: 'E' }, { stand: 'W' }, { stand: 'SW' }],
   },
-  exterior: { surroundings: stJamesParkSurroundings },
   // Black and white stripes (most fans), some plain black or white. Away fans: the club's block
   // map marks the whole straight Leazes Level 7 (blocks L7F-L7M and LL7F-LL7M) as visiting
   // supporters. The usual league allocation is up to about 3,000, fewer than the area holds.

@@ -166,4 +166,15 @@ each block, so the real count can be a little higher. Photos were not copied; on
 - Heights: tagged on only 32 of 195 footprints (The View 50 m, Business School 45 m, Wellbar
   Central 40.5 m, One Strawberry Lane 35 m, and storey counts); the rest are guessed by type.
 - Leazes Terrace lands about 5 m behind the East Stand's outer wall, as on the map. One building at
-  the Milburn-Leazes corner would stand inside the model's square corner and is left out.
+  the Milburn-Leazes corner stood inside the model's square corner and was left out; since the
+  corners were rounded (2026-12-09) all of them fit.
+
+## Corners (2026-12-09)
+
+- The stadium relation's outer ring, in model metres from the centre of the inner edge: in every
+  corner the outer wall is a quarter circle about the corner of the inner edge (59.3, 37.8 from the
+  centre). Radius about 29.5 m Leazes-East, 31 m East-Gallowgate (Strawberry Corner), 43 m
+  Gallowgate-Milburn, and about 64 m Milburn-Leazes, where stair towers stick out of the curve.
+  Each radius is roughly that corner's depth, so the rows curve round a point near the corner of
+  the inner edge: the generator's round corners with a small front-row radius (6 m used).
+- Capacity: model 49,118 (52,645 with square corners), against the club's 52,719.
