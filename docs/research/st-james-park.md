@@ -176,5 +176,20 @@ each block, so the real count can be a little higher. Photos were not copied; on
   centre). Radius about 29.5 m Leazes-East, 31 m East-Gallowgate (Strawberry Corner), 43 m
   Gallowgate-Milburn, and about 64 m Milburn-Leazes, where stair towers stick out of the curve.
   Each radius is roughly that corner's depth, so the rows curve round a point near the corner of
-  the inner edge: the generator's round corners with a small front-row radius (6 m used).
-- Capacity: model 49,118 (52,645 with square corners), against the club's 52,719.
+  the inner edge: the generator's round corners with a front-row radius close to 0 (0.5 m used;
+  6 m at first, which cut 12 m off every straight).
+- Capacity: model 51,826 (52,645 with square corners, 49,118 with round ones and a 6 m radius),
+  against the club's 52,719.
+
+## Seats per row (2026-12-09)
+
+- Fitted against the tags' seat numbers (each tagged block's lowest and highest seat, against the
+  model's range for that block). With 0.5 m seats and 1.2 m aisles, a front-row radius near 0 put
+  26 of 78 tagged blocks fully inside the model's range (17 with 6 m). Milburn L1, L7 and LL7,
+  Leazes L1-L6 and the Gallowgate End mostly land within 10 seats.
+- Narrower seats were tried: 0.46-0.48 m match the numbers a little better but give 53,000-57,000
+  seats, well over the club's 52,719. So the real seat numbering probably has gaps (between blocks
+  or at stairs), and 0.5 m is kept.
+- Still short: Level 7 round the Milburn-Leazes corner, about 90 seats a row in the model against
+  about 145 in the tags (L7A 254 to L7E 398), which carries on into the Leazes L7 numbers (L7M row F
+  422-444 against 532-566). Over: East Stand front blocks (ES-F 181-216 against 145-181).

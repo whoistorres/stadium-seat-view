@@ -87,8 +87,18 @@ function pieceGaps(cfg: StadiumConfig): Record<Side, number> {
   const { r0, squareCorners: square = [] } = bowlShape(cfg);
   const corner = (side: (typeof CORNERS)[number], end: number, touch: number) => {
     if (square.includes(side)) return Infinity;
-    const flagToArcCentre = Math.hypot(Math.max(0, r0 - end), Math.max(0, r0 - touch));
-    return r0 - flagToArcCentre;
+    // The arc's centre sits (end - r0, touch - r0) beyond the corner flag. When the radius is
+    // at least both run-offs the centre is over the pitch and the arc's nearest point lies on
+    // the line from the centre through the flag.
+    if (r0 >= end && r0 >= touch) return r0 - Math.hypot(r0 - end, r0 - touch);
+    // A smaller radius leaves the centre off the pitch: find the arc's nearest point to the
+    // pitch rectangle along the quarter circle (half-degree steps, ends included).
+    let gap = Infinity;
+    for (let i = 0; i <= 180; i++) {
+      const a = (i / 180) * (Math.PI / 2);
+      gap = Math.min(gap, Math.hypot(Math.max(0, end - r0 + r0 * Math.cos(a)), Math.max(0, touch - r0 + r0 * Math.sin(a))));
+    }
+    return gap;
   };
   return {
     S: r.S, N: r.N, E: r.E, W: r.W,

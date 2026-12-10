@@ -18,9 +18,9 @@ import type { BlockBand, RoofConfig, StadiumConfig, StandConfig, StandTier, Tier
  *   Gallowgate End (south) is one bank split by a walkway (see gallowgateProfile). The other
  *   three corners are filled to the same height as the stand next to them. All four corners
  *   are round: in OSM each corner's outer wall is a quarter circle about the inner edge's corner.
- * - Capacity: the club gives 52,719 (August 2026); the model has about 49,100 (0.5 m seats,
- *   which seems to fit too few in each row). It has no executive box levels, media seats or
- *   wide stair landings.
+ * - Capacity: the club gives 52,719 (August 2026); the model has about 51,800 (0.5 m seats).
+ *   Level 7 round the Milburn-Leazes corner holds fewer seats a row than the real one. It has
+ *   no executive box levels, media seats or wide stair landings.
  * - Blocks: the club's own block map ("Seating Categories", newcastleunited.com, updated
  *   11 August 2026) gives every block's name and position. Its labels repeat between stands
  *   (an L7A in both the Milburn and the Leazes Stand), so each name here carries the stand
@@ -176,8 +176,11 @@ export const stJamesPark: StadiumConfig = {
   bowl: {
     // Round corners: in OSM the outer wall of every corner is a quarter circle about the inner
     // edge's corner (radius about 30 m by the East Stand, 43 m Gallowgate-Milburn, 64 m
-    // Milburn-Leazes), roughly each corner's depth, so the rows curve round it.
-    cornerRadius: 6,
+    // Milburn-Leazes), roughly each corner's depth, so the rows curve round it. The inner edge
+    // itself has sharp corners, so the front row's radius is close to 0: the straight stands run
+    // the full length of the inner edge. That is also what the fan photo tags' seat numbers fit
+    // (with 6 m they ran about 15% short along the Milburn Stand).
+    cornerRadius: 0.5,
     corners: 'round',
     seatSpacing: 0.5,
     aisleWidth: 1.2,

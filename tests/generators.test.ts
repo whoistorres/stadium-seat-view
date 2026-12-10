@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { stadiumConfigs } from '../src/config/index.ts';
-import { generateStadium, rowLabel } from '../src/data/generateStadium.ts';
+import { generateStadium, nearestPitchGap, rowLabel } from '../src/data/generateStadium.ts';
 import { Stadium } from '../src/data/loadData.ts';
 import { parseSeatId, seatId } from '../src/data/seatId.ts';
 import { overhangY, standOverhangs } from '../src/data/overhang.ts';
@@ -70,10 +70,26 @@ describe.each(Object.keys(stadiumConfigs))('venue %s', (name) => {
   });
 });
 
+describe('nearest gap to the pitch', () => {
+  // Default run-offs: 8 m at the sides, 9 m at the ends.
+  const withRadius = (r: number) => variant('default', (c) => (c.bowl.cornerRadius = r));
+
+  it('brings a big corner radius in towards the corner flag', () => {
+    // Arc centre 6 m and 5 m in from the flag: 14 - hypot(5, 6) = 6.19 m.
+    expect(nearestPitchGap(withRadius(14))).toBeCloseTo(6.19, 2);
+  });
+
+  it('keeps a small corner radius no closer than the run-offs', () => {
+    // Radius under both run-offs: the corner stays further off than the sides.
+    expect(nearestPitchGap(withRadius(0.5))).toBe(8);
+    expect(nearestPitchGap(withRadius(8.5))).toBeGreaterThan(7.9);
+  });
+});
+
 describe('capacity', () => {
   it.each([
     ['default', 54244],
-    ['st-james-park', 49118],
+    ['st-james-park', 51826],
   ])('%s seats %i', (name, seats) => {
     expect(seatCount(generateStadium(stadiumConfigs[name]))).toBe(seats);
   });
@@ -128,7 +144,8 @@ describe('bands of blocks', () => {
   it('lets a lone block run all the way round a corner', () => {
     const sjp = generateStadium(stadiumConfigs['st-james-park']);
     const a = sjp.sections.find((s) => s.id === 'GWCA')!;
-    const row = a.rows[0].seats;
+    // The back row: the front rows are short, the corner's front row radius being close to 0.
+    const row = a.rows[a.rows.length - 1].seats;
     // Seats from one end of the corner to the other: facing turns by about 90 degrees.
     const turn = Math.abs(Math.atan2(Math.sin(row[0][4] - row[row.length - 1][4]), Math.cos(row[0][4] - row[row.length - 1][4])));
     expect(turn).toBeGreaterThan(1.2);
