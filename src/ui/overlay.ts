@@ -58,12 +58,14 @@ export function mountOverlay(root: HTMLElement, stadium: Stadium, store: AppStor
   store.subscribe((s, p) => {
     if (!s.notice || s.notice === p.notice) return;
     hint.textContent = s.notice.text;
-    hint.classList.add('hint-notice');
+    const tone = s.notice.tone === 'info' ? 'hint-info' : 'hint-notice';
+    hint.classList.remove('hint-notice', 'hint-info');
+    hint.classList.add(tone);
     window.clearTimeout(noticeTimer);
     noticeTimer = window.setTimeout(() => {
-      hint.classList.remove('hint-notice');
+      hint.classList.remove(tone);
       hint.textContent = HINTS[store.get().mode];
-    }, 2200);
+    }, s.notice.ms ?? 2200);
   });
 
   const render = (s: AppState, prev?: AppState) => {

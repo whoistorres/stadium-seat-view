@@ -61,7 +61,7 @@ A seat can be linked directly: `http://localhost:5173/#S-214-R12-N07` opens that
 | Adjacent seat | <kbd>←</kbd> <kbd>→</kbd> seat, <kbd>↑</kbd> <kbd>↓</kbd> row behind / in front | on-screen arrows |
 | Back to overview | <kbd>Esc</kbd> or the Back button | Back button |
 
-Everything is also reachable without the 3D view: the Section / Row / Seat dropdowns in the side panel (bottom sheet on phones) select any seat.
+Everything is also reachable without the 3D view: the Section / Row / Seat dropdowns in the side panel (bottom sheet on phones) select any seat. Above them, **Your ticket** takes the section, row and seat printed on a real ticket (for example `LWC-L7E`, `S`, `398`) and flies to that seat; where the model numbers the block differently from the real stand, it places the seat by the block's real numbers (`ticketSeats` in the config), or shows the nearest number in the row if those aren't known, and says so.
 
 ## Project layout
 
@@ -84,6 +84,7 @@ src/
     loadData.ts                fetch + validate stadium.json, seat indexing, neighbour search
     tickets.ts                 fetch + validate tickets.json, availability lookups
     seatId.ts                  "S-214-R12-N07" format/parse
+    ticketLookup.ts            real ticket (section, row, seat) -> model seat
   state/store.ts, actions.ts   Tiny pub/sub store; every user intent goes through actions
   camera/cameraController.ts   Orbit mode, seat view, animated flights
   interaction/                 Picking (section proxies + seat raycast), pointer, keyboard
@@ -119,6 +120,7 @@ src/
 | `exterior.surroundings` | Buildings nearby, for context in the overview: `{ use, height, rings }` with `use` one of `'homes'`, `'flats'`, `'work'`, `'shed'` (picks the colours), `height` in metres and `rings` the outline as flat `[x0, z0, x1, z1, ...]` lists in model metres (outer ring, then any courtyards). Drawn as flat-roofed blocks; any that would stand within 1 m of the stadium's outer walls are left out. St James' Park's come from OpenStreetMap via [`scripts/osm-surroundings.mjs`](scripts/osm-surroundings.mjs) |
 | `details.scoreboards` | Big screens, each `{ stand, at?, width?, height? }`: the stand it stands on (on the front of its roof, or on its back wall without one), position along it from `0` (left end, as seen sitting in it facing the pitch) to `1` (default `0.5`), and screen size (default 14 × 6 m). Default: one in the middle of each end stand (`E`, `W`); `[]` for none |
 | `crowd` | Team colours on the crowd: `home` and `away` lists of kits, each `'#c8102e'` (one colour) or `'#111111/#f2f2f2'` (vertical stripes); list a kit more than once to make it more common. `awaySections` names the away end's sections. About 6 in 10 fans wear a shirt, the rest a dark coat. Omit for a generic mix of colours |
+| `ticketSeats` | Real seat numbers by section name, for blocks the model numbers differently: `{ LSL7M: { from: 532, to: 566 } }`, plus `estimated: true` when the ends are a guess. **Your ticket** then places a real seat in proportion along the row, lowest number at the model's lowest. The seats and their numbers don't change |
 | `details.dugouts` | Touchline the two team dugouts are on, either side of the halfway line: `'N'` (default), `'S'` or `null` for none. They back onto the advertising boards and are left out if there isn't room |
 | `details.playersTunnel` | Players' tunnel at halfway in the stand behind the dugouts, through its first tier's front rows (until the rows above clear a 2.6 m tunnel), with an extendable canopy out towards the touchline. Default `true` when there are dugouts on a straight stand; `false` for none. The seats it takes are left out |
 | `stands` | Optional per-stand overrides, see below |
@@ -220,6 +222,7 @@ Rendering code never reads the config, only the generated JSON, so changing valu
     tier: 2, zone: "sideline" | "end" | "corner", side: "N" | "NE" | ...,
     rowDepth: 0.85,
     rowOffset?: 12,                               // rows of the tier in front, for a band of blocks further back
+    ticketSeats?: { from: 532, to: 566, estimated?: true },  // real seat numbers, where the model's differ
     rows: [{ n: 12, label?: "M", seats: [[seatNumber, x, y, z, yaw], ...] }]  // label: row name on tickets
   }]
 }
@@ -303,7 +306,7 @@ The renderer only reads `public/data/*.json`, so a real venue is a data swap, no
 
 ## Development notes
 
-- Tests (`tests/`, Vitest) cover the generators (every venue: determinism, unique and round-tripping seat IDs, capacities, row labels, block names and seat numbering, scoreboards, dugouts, players' tunnel and vomitories, crowd colours, config errors), handrails, the buildings round the stadium (kept clear of its walls, walls facing out, courtyards open), camera clearance, the ticket data and `Tickets` lookups (price runs, ranges, availability counts checked seat by seat), the Low preset's seat cards, and the adaptive resolution controller against a simulated display and GPU. Capacity tests pin 54,244 seats for the default stadium and 52,645 for St James' Park, so a deliberate config change means updating them.
+- Tests (`tests/`, Vitest) cover the generators (every venue: determinism, unique and round-tripping seat IDs, capacities, row labels, block names and seat numbering, scoreboards, dugouts, players' tunnel and vomitories, crowd colours, config errors), handrails, the buildings round the stadium (kept clear of its walls, walls facing out, courtyards open), camera clearance, the ticket data and `Tickets` lookups (price runs, ranges, availability counts checked seat by seat), finding a real ticket's seat (name matching, placing by the block's real numbers, nearest number when those aren't known), the Low preset's seat cards, and the adaptive resolution controller against a simulated display and GPU. Capacity tests pin 54,244 seats for the default stadium and 51,826 for St James' Park, so a deliberate config change means updating them.
 
 - In development, `window.__stadium` exposes the store, camera controller and two helpers in the browser console:
   - `__stadium.goToSeat('S-324-R22-N09')` jumps straight into a seat view without animating, for repeatable screenshots and checks.

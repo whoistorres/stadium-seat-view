@@ -18,8 +18,11 @@ export interface AppState {
   chosenSeat: SeatRef | null;
   filters: TicketFilters;
   showLabels: boolean;
-  /** Short transient message for the overlay (e.g. "No free seat that way"). */
-  notice: { text: string; at: number } | null;
+  /**
+   * Short transient message for the overlay (e.g. "No free seat that way"). `tone` 'info' is for
+   * news rather than a refusal; `ms` how long it shows (default 2.2 s).
+   */
+  notice: { text: string; at: number; tone?: 'warn' | 'info'; ms?: number } | null;
   quality: Quality;
   timeOfDay: TimeOfDay;
   fov: number;

@@ -16,7 +16,7 @@ Model compass letters: N = Milburn, E = Leazes, S = East Stand, W = Gallowgate.
 | Club, [26/27 season ticket information](https://www.newcastleunited.com/en/news/26-27-season-ticket-information) | 6 Mar 2026 | New higher-visibility bowl screens planned (no positions) |
 | BritBrief, [new scoreboards](https://britbrief.co.uk/business/tech/newcastle-united-to-install-new-scoreboards-at-st-james-park.html) (citing ChronicleLive and the FAB minutes) | Jul 2026 | Two new scoreboards, Strawberry Corner and Gallowgate End; Leazes End screen replaced |
 | NewcastleWorld article cited by Gemini (Milburn screen) | — | Could not be opened (HTTP 403). Unconfirmed |
-| A View From My Seat, [St James' Park sections](https://aviewfrommyseat.com/venue/St+James%27+Park/sections/) | fetched 26 Nov 2026 | 362 fan photos tagged with block, row and seat across 128 blocks: row letters, seat numbers and the corner prefixes. User-entered, so single tags can be wrong |
+| A View From My Seat, [St James' Park sections](https://aviewfrommyseat.com/venue/St+James%27+Park/sections/) | fetched 26 Nov 2026 | 362 fan photos tagged with block, row and seat across 128 blocks: row letters, seat numbers and the corner prefixes. User-entered, so single tags can be wrong. Level 7 blocks re-read 20 Dec 2026 (119 tags) |
 
 The club PDFs and images are not copied into the repo; only the facts below are.
 
@@ -193,3 +193,82 @@ each block, so the real count can be a little higher. Photos were not copied; on
 - Still short: Level 7 round the Milburn-Leazes corner, about 90 seats a row in the model against
   about 145 in the tags (L7A 254 to L7E 398), which carries on into the Leazes L7 numbers (L7M row F
   422-444 against 532-566). Over: East Stand front blocks (ES-F 181-216 against 145-181).
+
+## Level 7 round the Milburn-Leazes corner (2026-12-20)
+
+Tags re-read from A View From My Seat for every Level 7 block with photos (119 tags across 31
+blocks; two are plainly wrong: LWC-L7B "row WC seat 35" and LS-L7H row X seat 73). Lowest to
+highest seat seen in each block:
+
+| Block | Tags | Model (2026-12-09 geometry) |
+|---|---|---|
+| MS-L7A | 1-27 | 1-27 |
+| MS-L7B, L7C | 37-46, 63-77 | 28-54, 55-81 |
+| MS-L7E, L7F, L7G | 129, 164, 174-199 | 109-135, 136-162, 163-189 |
+| MS-LL7F, LL7G, LL7H | 148-157, 185-186, 219 (row D) | 136-162, 163-189, 190-216 |
+| LWC-L7A | 254 (row N) | 217-243 |
+| LWC-L7B | 275-304 | 233-270 |
+| LWC-L7C | 329 (row R) | 249-297 |
+| LWC-L7D | 353 (row H) | 265-324 |
+| LWC-L7E | 339-398 | 281-351 |
+| LWC-LL7C, LL7E | 293 (row A), 339 (row C) | 243-261, 269-291 |
+| LS-L7F | 407-424 | 297-374 |
+| LS-L7H | 430-454 (one row A tag 380) | 320-397 |
+| LS-L7J, L7K | 454-477, 450-507 (one 546) | 343-420, 366-443 |
+| LS-L7L, L7M | 513-533, 532-566 | 389-466, 412-489 |
+| LS-LL7H to LL7L | 368-393, 406-424, 436-454, 455-477 | 305-337, 328-360, 351-383, 374-406 |
+| LS-L6C, L6D | 76, 98 (row C) | numbered on their own from 1 |
+
+What the tags say, seats a row:
+
+- **Milburn Stand:** about 27 a block, about 226 in all. The model's 216 is within about 10.
+- **Leazes West Corner:** LL7 from about 220 to about 340 (**about 120**) and L7 from about 227
+  to about 400 (**about 173**, 27-35 a block). The model has 65-75 in LL7 and 80 (row A) to 135
+  (row Y) in L7, about 21 a block in the middle rows.
+- **Leazes End:** about 27 a block, **about 162** across six blocks. Its straight is 78 m (pitch
+  width and two 5 m run-offs); at 0.5 m seats with 1.2 m aisles it holds at most about 144, which
+  is what the model has.
+
+The Leazes figure cannot be physical at 0.5 m: the real seats there are narrower (about 0.45 m)
+or the numbering skips. So seat numbers are not a direct count of seats, in the corner either.
+Even so, the corner holds about 1.6 times the model's seats in each row.
+
+Tried in memory, not applied (capacity against the club's 52,719):
+
+| Corner Level 7 | LL7 a row | L7 a row (row N) | Leazes L7M ends | Capacity |
+|---|---|---|---|---|
+| As built (16.2 m overhang) | 65-75 | about 110 | 489 | 51,826 |
+| 8 m further back | about 90 | about 135 | 514 | 52,526 |
+| 16.2 m further back (no overhang) | about 125 | about 160 | 539 | 53,226 |
+| Square corner instead of round | about 100 | about 140 | 529 | 53,581 |
+
+In the two set-back runs the corner's concourse was made shallower by the same amount, so its
+outer wall stays where it is. With no overhang the corner matches the tags well, but every piece
+of the bowl has one cross-section all along it: the corner's Level 7 would start 16 m behind the
+Milburn and Leazes Level 7 where they meet, and each row would sit about 10 m below the rows of
+the stands either side at the same distance out. Level 7 would no longer be one run round the
+corner. Joining them smoothly needs a corner whose cross-section changes along its length (the
+overhang easing off towards the middle), which touches the rows, meshes, aisles, overhang
+underside, roof, openings and camera clearance. Pushing all of Level 7 back instead would move
+Leazes row F 16 m from where the fan photo puts it.
+
+Left as it is until there is better evidence: a photo from the corner's LL7 or front L7 rows,
+or a plan of the corner, would show whether the real tier there is set further back. Separately,
+real ticket numbers could be mapped to a model seat in each block, so a fan's real
+seat number finds a seat even where the counts differ.
+
+## Real seat ranges for the ticket lookup (2026-12-27)
+
+`ticketSeats` in `stJamesPark.ts` holds the real seat numbers of the blocks the model numbers
+differently, so a real ticket is placed in proportion along its row. The model is unchanged.
+
+- **From tags near both ends of the block (10):** MS-L7G 171-199, LWC-L7E 365-402, LS-L7F 403-428,
+  L7H 429-454, L7J 454-480, L7K 481-509, L7L 510-533, L7M 532-566, LS-LL7H 368-393 and
+  LS-LL7L 455-480. The ends reach up to 4 seats past the outermost tags, to meet the next block.
+- **From the tags already recorded for ES-F:** 145-181.
+- **Estimates (23):** the other Level 7 blocks from Milburn F to Leazes LL7M share out the numbers
+  between those; LWC-L7B's tags (275-304) only pin its high end. ES-A to ES-E share out 1-144.
+- **Assumed:** one range for every row of a block. The tags show that on the straights; round the
+  corner, longer back rows may hold more numbers.
+- **Not used:** tags whose number belongs to another block (LWC-L7E L339, LS-L7H A380, LS-L7K
+  B454, C450 and V546) and the two junk ones above.

@@ -582,6 +582,15 @@ export function generateStadium(cfg: StadiumConfig): StadiumData {
     seen.set(sec.id, sec.tier);
   }
 
+  for (const [id, seats] of Object.entries(cfg.ticketSeats ?? {})) {
+    const sec = sections.find((s) => s.id === id);
+    if (!sec) throw new Error(`stadiumConfig: "ticketSeats" names section ${id}, which doesn't exist`);
+    if (!Number.isInteger(seats.from) || !Number.isInteger(seats.to) || seats.from < 1 || seats.to <= seats.from) {
+      throw new Error(`stadiumConfig: "ticketSeats" for section ${id} needs whole numbers with "from" below "to"`);
+    }
+    sec.ticketSeats = { ...seats };
+  }
+
   const shell: ShellSpec = {
     shape,
     stands: pieces.map((piece, pi): StandShell | null => {

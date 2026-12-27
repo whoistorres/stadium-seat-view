@@ -239,6 +239,11 @@ export interface StadiumConfig {
   };
   /** Team colours worn by the crowd. Omitted: a generic mix of colours. */
   crowd?: CrowdColours;
+  /**
+   * Real seat numbers by section name, for blocks the model numbers differently. "Your ticket"
+   * then places a real seat in proportion along the row. The seats themselves don't change.
+   */
+  ticketSeats?: Record<string, TicketSeats>;
   /** Pitchside and stand details. */
   details?: {
     /**
@@ -288,7 +293,20 @@ export interface Section {
    * bands of blocks (StandTier.bands). Omitted = 0: the section starts at the tier's front.
    */
   rowOffset?: number;
+  /** Seat numbers printed on real tickets for this block, where they differ from the model's. */
+  ticketSeats?: TicketSeats;
   rows: Row[];
+}
+
+/**
+ * The lowest and highest seat number the real block uses, for finding a real ticket's seat when
+ * the model numbers the block differently. Lowest and highest are at the same ends as the model's.
+ */
+export interface TicketSeats {
+  from: number;
+  to: number;
+  /** True when the ends are worked out from neighbouring blocks rather than seen on tickets. */
+  estimated?: boolean;
 }
 
 /**

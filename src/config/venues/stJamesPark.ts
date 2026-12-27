@@ -1,4 +1,4 @@
-import type { BlockBand, RoofConfig, StadiumConfig, StandConfig, StandTier, TierConfig } from '../../data/types';
+import type { BlockBand, RoofConfig, StadiumConfig, StandConfig, StandTier, TicketSeats, TierConfig } from '../../data/types';
 
 /*
  * St James' Park, Newcastle upon Tyne: an approximate model fitted to public data.
@@ -170,6 +170,29 @@ const gallowgateProfile = (name: string, front: BlockBand[], back: BlockBand[]):
   };
 };
 
+/**
+ * Real seat numbers of the blocks the model numbers differently, so a fan's ticket can be placed
+ * at the right end of its row. From fan photo tags (see docs/research/st-james-park.md). One
+ * range serves every row of a block: the tags show that on the straights, and it is assumed round
+ * the corner. `seen` ranges have tags near both ends; `about` ranges are
+ * filled in from the blocks either side, sharing out the numbers between them.
+ */
+const seen = (from: number, to: number): TicketSeats => ({ from, to });
+const about = (from: number, to: number): TicketSeats => ({ from, to, estimated: true });
+const ticketSeats: Record<string, TicketSeats> = {
+  // Milburn Level 7: about 28 a block, against 27 in the model.
+  MSL7F: about(143, 170), MSL7G: seen(171, 199), MSL7H: about(200, 227),
+  MSLL7F: about(143, 170), MSLL7G: about(171, 199), MSLL7H: about(200, 227),
+  // Leazes West Corner. Only L7E has tags near both ends; L7B's run 275-304.
+  LWCL7A: about(228, 264), LWCL7B: about(265, 305), LWCL7C: about(306, 335), LWCL7D: about(336, 364), LWCL7E: seen(365, 402),
+  LWCLL7A: about(228, 250), LWCLL7B: about(251, 273), LWCLL7C: about(274, 296), LWCLL7D: about(297, 319), LWCLL7E: about(320, 341),
+  // Leazes End. LL7 has fewer seats round the corner than L7, so its numbers run lower here.
+  LSL7F: seen(403, 428), LSL7H: seen(429, 454), LSL7J: seen(454, 480), LSL7K: seen(481, 509), LSL7L: seen(510, 533), LSL7M: seen(532, 566),
+  LSLL7F: about(342, 367), LSLL7H: seen(368, 393), LSLL7J: about(394, 424), LSLL7K: about(425, 454), LSLL7L: seen(455, 480), LSLL7M: about(481, 506),
+  // East Stand front blocks: ESF's tags run 145-181, which leaves 1-144 for the other five.
+  ESA: about(1, 29), ESB: about(30, 58), ESC: about(59, 87), ESD: about(88, 116), ESE: about(117, 144), ESF: seen(145, 181),
+};
+
 export const stJamesPark: StadiumConfig = {
   name: "St James' Park (approximate)",
   pitch: { length: 105, width: 68, runoffSide: 5, runoffEnd: 7 },
@@ -209,6 +232,7 @@ export const stJamesPark: StadiumConfig = {
     away: ['#d4122a'],
     awaySections: ['M', 'L', 'K', 'J', 'H', 'F'].flatMap((b) => [`LSLL7${b}`, `LSL7${b}`]),
   },
+  ticketSeats,
   stands: {
     // Left = Leazes end. L1 has no E block: the players' tunnel takes its place at halfway.
     // LL2 (Bar 1892) are the front rows of the L2 (Platinum Club) blocks; the directors' box

@@ -6,6 +6,7 @@ import { sameSeat, type AppState, type AppStore } from '../state/store';
 import { mountLegend } from './legend';
 import { escapeHtml, rowName, sectionArea, seatNumbers, standLabel, tierLabel } from './labels';
 import { describeView, viewNotes } from '../data/viewNotes';
+import { findTicketSeat } from '../data/ticketLookup';
 
 const option = (value: string, label: string, disabled = false) => {
   const o = document.createElement('option');
@@ -22,6 +23,29 @@ export function mountPanel(root: HTMLElement, stadium: Stadium, tickets: Tickets
       <span id="sheet-summary">Seats &amp; prices</span><span class="sheet-chevron" aria-hidden="true">▾</span>
     </button>
     <div class="panel-body" id="panel-body">
+    <section class="card" aria-labelledby="ticket-h">
+      <h2 id="ticket-h">Your ticket</h2>
+      <form id="ticket-form" class="ticket-form" novalidate>
+        <div class="ticket-fields">
+          <div class="field">
+            <label for="ticket-section">Section</label>
+            <input id="ticket-section" name="section" list="ticket-sections" autocomplete="off" autocapitalize="characters" spellcheck="false" />
+            <datalist id="ticket-sections"></datalist>
+          </div>
+          <div class="field">
+            <label for="ticket-row">Row</label>
+            <input id="ticket-row" name="row" autocomplete="off" autocapitalize="characters" spellcheck="false" />
+          </div>
+          <div class="field">
+            <label for="ticket-seat">Seat</label>
+            <input id="ticket-seat" name="seat" inputmode="numeric" autocomplete="off" />
+          </div>
+        </div>
+        <button type="submit" class="btn btn-primary">Show my view</button>
+      </form>
+      <p id="ticket-msg" class="ticket-msg" aria-live="polite"></p>
+    </section>
+
     <section class="card" aria-labelledby="find-h">
       <h2 id="find-h">Find a seat</h2>
       <div class="field">
@@ -81,11 +105,14 @@ export function mountPanel(root: HTMLElement, stadium: Stadium, tickets: Tickets
     root.classList.toggle('is-collapsed', !open);
   };
   toggle.addEventListener('click', () => setOpen(toggle.getAttribute('aria-expanded') !== 'true'));
+  // The seat a ticket lookup flew to, and the number on the ticket when the model has no such seat.
+  let ticket: { ref: SeatRef; asked?: number } | null = null;
   store.subscribe((s, p) => {
     if (s.selectedSeat !== p.selectedSeat || s.mode !== p.mode) {
       const ref = s.selectedSeat;
+      const asked = ref && ticket?.asked !== undefined && sameSeat(ref, ticket.ref) ? ` (ticket: seat ${ticket.asked})` : '';
       summary.textContent = ref
-        ? (({ section, row, seat }) => `Sec ${section} · Row ${row} · Seat ${seat}`)(seatNumbers(stadium, ref)) +
+        ? (({ section, row, seat }) => `Sec ${section} · Row ${row} · Seat ${seat}${asked}`)(seatNumbers(stadium, ref)) +
           ` · ${tickets.format(tickets.price(ref))}${tickets.isSold(ref) ? ' · sold' : ''}`
         : 'Seats & prices';
     }
@@ -103,6 +130,37 @@ export function mountPanel(root: HTMLElement, stadium: Stadium, tickets: Tickets
   const chosenBody = root.querySelector<HTMLElement>('#chosen-body')!;
 
   const filters = () => store.get().filters;
+
+  // Real ticket -> model seat. The note stays while that seat is shown and clears when another is.
+  const ticketForm = root.querySelector<HTMLFormElement>('#ticket-form')!;
+  const ticketMsg = root.querySelector<HTMLElement>('#ticket-msg')!;
+  const ticketField = (name: string) => ticketForm.querySelector<HTMLInputElement>(`[name="${name}"]`)!;
+  root.querySelector('#ticket-sections')!.replaceChildren(...stadium.sections.map((s) => option(s.id, standLabel(s))));
+  const showTicketMsg = (text: string, error = false) => {
+    ticketMsg.textContent = text;
+    ticketMsg.classList.toggle('is-error', error);
+  };
+  ticketForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const found = findTicketSeat(stadium, { section: ticketField('section').value, row: ticketField('row').value, seat: ticketField('seat').value });
+    if (!found.ok) {
+      ticket = null;
+      showTicketMsg(found.message, true);
+      return;
+    }
+    const exact = found.how === 'exact';
+    ticket = { ref: found.ref, asked: exact ? undefined : Number(ticketField('seat').value.trim()) };
+    showTicketMsg(found.note);
+    actions.viewSeat(found.ref);
+    // On a phone the panel folds away for the seat view, so say it over the view as well.
+    if (!exact) store.set({ notice: { text: found.short, at: performance.now(), tone: 'info', ms: 6000 } });
+  });
+  store.subscribe((s, p) => {
+    if (s.selectedSeat !== p.selectedSeat && ticket && !sameSeat(s.selectedSeat, ticket.ref)) {
+      ticket = null;
+      showTicketMsg('');
+    }
+  });
 
   const fillSections = () => {
     const keep = secSel.value;

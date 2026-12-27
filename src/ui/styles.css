@@ -252,6 +252,39 @@ select:disabled {
   opacity: 0.55;
 }
 
+input {
+  width: 100%;
+  min-height: 38px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+}
+
+.ticket-fields {
+  display: grid;
+  grid-template-columns: 2fr 1fr 1fr;
+  gap: 10px;
+}
+
+.ticket-form .btn {
+  width: 100%;
+}
+
+.ticket-msg {
+  margin: 8px 0 0;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.ticket-msg:empty {
+  display: none;
+}
+
+.ticket-msg.is-error {
+  color: var(--danger);
+}
+
 code {
   font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
   font-size: 0.88em;
@@ -653,6 +686,10 @@ input[type='range'] {
 
 .hint-notice {
   background: rgba(120, 30, 30, 0.9);
+}
+
+.hint-info {
+  background: rgba(22, 70, 52, 0.92);
 }
 
 /* ---------- Top bar switches ---------- */
