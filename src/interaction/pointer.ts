@@ -36,7 +36,9 @@ export class PointerInput {
       this.clearHover();
     });
     dom.addEventListener('pointerdown', (e) => {
-      if (e.isPrimary) this.down = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now() };
+      // A second finger makes it a pinch, not a tap.
+      if (!e.isPrimary) this.down = null;
+      else this.down = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now() };
     });
     dom.addEventListener('pointerup', (e) => {
       const d = this.down;

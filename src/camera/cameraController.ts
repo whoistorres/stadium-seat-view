@@ -15,6 +15,22 @@ const MAX_LOOK_YAW = THREE.MathUtils.degToRad(110);
 const MIN_PITCH = THREE.MathUtils.degToRad(-75);
 const MAX_PITCH = THREE.MathUtils.degToRad(50);
 
+/** Range of the seat view's field of view, degrees (slider, scroll wheel and pinch alike). */
+const MIN_FOV = 60;
+const MAX_FOV = 100;
+
+/** Field of view after a pinch: the scene grows with the distance between the fingers. */
+export function pinchFov(fov: number, startDist: number, dist: number): number {
+  const half = Math.tan(THREE.MathUtils.degToRad(fov) / 2) * (Math.max(1, startDist) / Math.max(1, dist));
+  return THREE.MathUtils.clamp(Math.round(THREE.MathUtils.radToDeg(2 * Math.atan(half))), MIN_FOV, MAX_FOV);
+}
+
+interface TouchPoint {
+  id: number;
+  x: number;
+  y: number;
+}
+
 const easeInOut = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
 
 interface Segment {
@@ -70,7 +86,8 @@ export type SeatAim = 'near' | 'centre';
 export class CameraController {
   readonly controls: OrbitControls;
   mode: CameraMode = 'orbit';
-  onFovWheel: (fov: number) => void = () => {};
+  /** Called with the new field of view when the wheel or a pinch changes it in seat view. */
+  onFovChange: (fov: number) => void = () => {};
 
   private flight: Flight | null = null;
   private pending: (() => void) | null = null;
@@ -83,7 +100,9 @@ export class CameraController {
   private lookPitch = 0;
   private curYaw = 0;
   private curPitch = 0;
-  private drag: { id: number; x: number; y: number } | null = null;
+  private drag: TouchPoint | null = null;
+  /** Second finger of a pinch in seat view (`drag` is the first), and where the pinch started. */
+  private pinch: { other: TouchPoint; dist: number; fov: number } | null = null;
   private readonly tmp = new THREE.Vector3();
 
   constructor(
@@ -412,13 +431,26 @@ export class CameraController {
   }
 
   private readonly onPointerDown = (e: PointerEvent) => {
-    if (this.mode !== 'seat' || this.flight || this.drag) return;
-    this.drag = { id: e.pointerId, x: e.clientX, y: e.clientY };
+    if (this.mode !== 'seat' || this.flight || this.pinch) return;
+    const point = { id: e.pointerId, x: e.clientX, y: e.clientY };
+    if (!this.drag) this.drag = point;
+    else if (e.pointerType === 'touch') this.pinch = { other: point, dist: Math.hypot(point.x - this.drag.x, point.y - this.drag.y), fov: this.seatFov };
+    else return;
     this.dom.setPointerCapture(e.pointerId);
   };
 
   private readonly onPointerMove = (e: PointerEvent) => {
-    if (!this.drag || e.pointerId !== this.drag.id || this.mode !== 'seat') return;
+    if (!this.drag || this.mode !== 'seat') return;
+    if (this.pinch) {
+      const { other, dist, fov } = this.pinch;
+      const point = e.pointerId === this.drag.id ? this.drag : e.pointerId === other.id ? other : null;
+      if (!point) return;
+      point.x = e.clientX;
+      point.y = e.clientY;
+      this.onFovChange(pinchFov(fov, dist, Math.hypot(other.x - this.drag.x, other.y - this.drag.y)));
+      return;
+    }
+    if (e.pointerId !== this.drag.id) return;
     // Grab-the-world: the scene follows the pointer, so the head turns the opposite way.
     const perPixel = THREE.MathUtils.degToRad(this.camera.fov) / Math.max(1, this.dom.clientHeight);
     this.lookBy((e.clientX - this.drag.x) * perPixel, (e.clientY - this.drag.y) * perPixel);
@@ -427,12 +459,16 @@ export class CameraController {
   };
 
   private readonly onPointerUp = (e: PointerEvent) => {
-    if (this.drag && e.pointerId === this.drag.id) this.drag = null;
+    if (this.pinch && (e.pointerId === this.drag?.id || e.pointerId === this.pinch.other.id)) {
+      // One finger lifted: the other goes on looking around from where it is.
+      if (e.pointerId === this.drag?.id) this.drag = this.pinch.other;
+      this.pinch = null;
+    } else if (e.pointerId === this.drag?.id) this.drag = null;
   };
 
   private readonly onWheel = (e: WheelEvent) => {
     if (this.mode !== 'seat') return;
     e.preventDefault();
-    this.onFovWheel(THREE.MathUtils.clamp(Math.round(this.seatFov + Math.sign(e.deltaY) * 2), 60, 100));
+    this.onFovChange(THREE.MathUtils.clamp(Math.round(this.seatFov + Math.sign(e.deltaY) * 2), MIN_FOV, MAX_FOV));
   };
 }

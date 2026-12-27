@@ -8,6 +8,9 @@ import { escapeHtml, rowName, sectionArea, seatNumbers, standLabel, tierLabel } 
 import { describeView, viewNotes } from '../data/viewNotes';
 import { findTicketSeat } from '../data/ticketLookup';
 
+/** Screens where the panel folds away to give the view room; same as in styles.css. */
+const SMALL_SCREEN = '(max-width: 820px), (max-height: 500px) and (min-width: 560px) and (orientation: landscape)';
+
 const option = (value: string, label: string, disabled = false) => {
   const o = document.createElement('option');
   o.value = value;
@@ -29,12 +32,12 @@ export function mountPanel(root: HTMLElement, stadium: Stadium, tickets: Tickets
         <div class="ticket-fields">
           <div class="field">
             <label for="ticket-section">Section</label>
-            <input id="ticket-section" name="section" list="ticket-sections" autocomplete="off" autocapitalize="characters" spellcheck="false" />
+            <input id="ticket-section" name="section" list="ticket-sections" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" />
             <datalist id="ticket-sections"></datalist>
           </div>
           <div class="field">
             <label for="ticket-row">Row</label>
-            <input id="ticket-row" name="row" autocomplete="off" autocapitalize="characters" spellcheck="false" />
+            <input id="ticket-row" name="row" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" />
           </div>
           <div class="field">
             <label for="ticket-seat">Seat</label>
@@ -92,7 +95,7 @@ export function mountPanel(root: HTMLElement, stadium: Stadium, tickets: Tickets
         <li>Click a section to zoom in, then click a seat to see its view.</li>
         <li><kbd>Esc</kbd> back to overview</li>
         <li><kbd>←</kbd> <kbd>→</kbd> next free seat · <kbd>↑</kbd> <kbd>↓</kbd> row behind / in front</li>
-        <li>Seat view: drag or <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> to look, <kbd>R</kbd> recentre, scroll or <kbd>+</kbd>/<kbd>−</kbd> for field of view</li>
+        <li>Seat view: drag or <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> to look, <kbd>R</kbd> recentre, scroll, pinch or <kbd>+</kbd>/<kbd>−</kbd> for field of view</li>
       </ul>
     </details>
     </div>`;
@@ -117,7 +120,7 @@ export function mountPanel(root: HTMLElement, stadium: Stadium, tickets: Tickets
         : 'Seats & prices';
     }
     // Entering a seat view on a phone: get the sheet out of the way.
-    if (s.mode === 'seat' && p.mode !== 'seat' && matchMedia('(max-width: 820px)').matches) setOpen(false);
+    if (s.mode === 'seat' && p.mode !== 'seat' && matchMedia(SMALL_SCREEN).matches) setOpen(false);
   });
 
   mountLegend(root.querySelector<HTMLElement>('#legend')!, tickets, store);
@@ -142,6 +145,8 @@ export function mountPanel(root: HTMLElement, stadium: Stadium, tickets: Tickets
   };
   ticketForm.addEventListener('submit', (e) => {
     e.preventDefault();
+    // Put a phone's keyboard away, so it doesn't cover the view.
+    if (matchMedia('(pointer: coarse)').matches) (document.activeElement as HTMLElement | null)?.blur();
     const found = findTicketSeat(stadium, { section: ticketField('section').value, row: ticketField('row').value, seat: ticketField('seat').value });
     if (!found.ok) {
       ticket = null;

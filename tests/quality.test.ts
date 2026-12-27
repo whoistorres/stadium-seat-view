@@ -131,6 +131,49 @@ describe('AdaptiveResolution', () => {
     expect(r.scale).toBe(1);
   });
 
+  it('stays sharp when the browser caps frames at 30, as an iPhone in Low Power Mode does', () => {
+    let soft = 0;
+    let was = 0;
+    const r = simulate(30, () => 5, 60, (res, t) => {
+      if (res.scale < 0.99) soft += t - was;
+      was = t;
+    });
+    expect(r.target).toBe(30);
+    expect(r.scale).toBe(1);
+    expect(r.cappedAt60).toBe(false);
+    // Only the short trial is drawn at a lower resolution.
+    expect(soft).toBeLessThan(3500);
+  });
+
+  it('keeps to the 30 fps cap when the quality preset changes', () => {
+    let set = false;
+    let lowest = 1;
+    simulate(30, () => 5, 40, (res, t) => {
+      if (t > 15_000 && !set) (set = true), res.setCap(1);
+      if (set) lowest = Math.min(lowest, res.scale);
+    });
+    expect(lowest).toBe(1);
+  });
+
+  it('aims for 60 again once the cap is lifted', () => {
+    const renderer = { setPixelRatio: () => {}, domElement: { clientHeight: 1000 } as HTMLCanvasElement };
+    const res = new AdaptiveResolution(renderer);
+    res.setCap(1);
+    let t = performance.now();
+    for (const [fps, seconds] of [[30, 15], [60, 5]]) {
+      for (let i = 0; i < fps * seconds; i++) res.update(fps, (t += 1000 / fps));
+      expect(res.target).toBe(fps);
+    }
+    expect(res.scale).toBe(1);
+  });
+
+  it('still lowers resolution when it is the GPU that holds a 60 Hz display at 30 fps', () => {
+    // 33 ms a frame at full resolution; 70% of it (16 ms) holds 60.
+    const r = simulate(60, () => 33, 30);
+    expect(r.target).toBe(60);
+    expect(r.scale).toBeCloseTo(0.7);
+  });
+
   it('on a 60 Hz display lowers resolution down to its floor as before', () => {
     // 25 ms at full resolution is 40 fps; 70% (12 ms) holds 60.
     const r = simulate(60, () => 25, 30);

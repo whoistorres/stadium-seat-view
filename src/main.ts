@@ -168,7 +168,14 @@ async function boot(): Promise<void> {
   });
   cameraController.setSeatFov(store.get().fov);
   cameraController.setAim(store.get().aim);
-  cameraController.onFovWheel = (fov) => actions.setFov(fov);
+  cameraController.onFovChange = (fov) => actions.setFov(fov);
+
+  // iPhones scroll the page to show the field being typed in, and can leave it there.
+  const unscroll = () => {
+    if (!(document.activeElement instanceof HTMLInputElement)) window.scrollTo(0, 0);
+  };
+  window.addEventListener('focusout', () => setTimeout(unscroll, 100));
+  window.addEventListener('resize', unscroll);
 
   mountPanel(el('panel'), stadium, tickets, store, actions);
   mountOverlay(el('stage-overlay'), stadium, store, actions);

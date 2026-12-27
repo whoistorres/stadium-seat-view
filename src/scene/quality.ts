@@ -60,6 +60,9 @@ const MIN_RENDER_HEIGHT = 1100;
 // it. Past that, a sharp image at 60 fps beats a soft one at the display rate.
 export const SHARP_SCALE = 0.85;
 const BASE_FPS = 60;
+// Browsers cap animation at 30 fps in some power-saving modes (an iPhone's Low Power Mode).
+const POWER_SAVING_FPS = 30;
+const at30 = (fps: number) => Math.abs(fps - POWER_SAVING_FPS) < 1.5;
 // Refresh rates displays commonly run at. A measured rate must be within 3% of one to count:
 // anything else is timing noise (a 64 Hz reading on a 60 Hz screen, say) or a GPU-bound rate.
 const COMMON_HZ = [60, 75, 85, 90, 100, 120, 144, 165, 170, 180, 200, 240, 280, 360];
@@ -112,10 +115,14 @@ function snapHz(measured: number): number | null {
  * On a display faster than 60 Hz the resolution only drops to SHARP_SCALE. If that still isn't
  * enough, it aims for 60 fps instead, at full resolution, and tries the display rate again later
  * (after a wait that doubles the same way).
+ *
+ * A steady 30 fps may be the browser's power-saving cap, where fewer pixels gain nothing. So at
+ * 30 fps the lowest resolution is tried once, briefly: if the rate doesn't move, it goes back to
+ * full resolution and aims for 30 until frames come faster.
  */
 export class AdaptiveResolution {
   readonly refresh = new RefreshRate();
-  /** Frame rate being aimed for: the display's rate, or 60 while that is out of reach. */
+  /** Frame rate being aimed for: the display's rate, 60 while that is out of reach, or 30 while the browser caps it. */
   target = BASE_FPS;
   private cap = 1;
   private ratio = 1;
@@ -128,6 +135,9 @@ export class AdaptiveResolution {
   private smoothed = BASE_FPS;
   private lastUpdate = 0;
   private settleUntil = 0;
+  /** The trial at 30 fps, while it runs: the resolution before it, and when to judge it. */
+  private trial: { from: number; until: number } | null = null;
+  private trialDone = false;
 
   constructor(private readonly renderer: Pick<THREE.WebGLRenderer, 'setPixelRatio' | 'domElement'>) {}
 
@@ -138,7 +148,10 @@ export class AdaptiveResolution {
     this.holdUntil = 0;
     this.highHoldMs = 30_000;
     this.highHoldUntil = 0;
-    this.target = this.refresh.hz;
+    this.trial = null;
+    this.trialDone = false;
+    // A browser cap doesn't depend on the preset, so keep to it.
+    if (this.target !== POWER_SAVING_FPS) this.target = this.refresh.hz;
     this.set(cap, this.lastUpdate || performance.now());
   }
 
@@ -149,7 +162,7 @@ export class AdaptiveResolution {
 
   /** True while aiming for 60 fps because the display's faster rate would cost too much sharpness. */
   get cappedAt60(): boolean {
-    return this.target < this.refresh.hz;
+    return this.target === BASE_FPS && this.refresh.hz > BASE_FPS;
   }
 
   /** Call every frame with the latest measured fps. */
@@ -168,11 +181,40 @@ export class AdaptiveResolution {
     if (now < this.settleUntil) return;
     this.smoothed += (rawFps - this.smoothed) * dt;
     const fps = this.smoothed;
+    if (this.trial) {
+      if (now < this.trial.until) return;
+      const { from } = this.trial;
+      this.trial = null;
+      if (at30(rawFps)) {
+        // Far fewer pixels, same rate: it's a cap, so give the sharpness back.
+        this.target = POWER_SAVING_FPS;
+        this.set(this.cap, now);
+      } else {
+        // It was the GPU after all: step down from where it was, as usual.
+        this.set(Math.max(this.floor(), +(from - 0.15).toFixed(3)), now);
+        this.holdUntil = now + this.holdMs;
+        this.holdMs = Math.min(120_000, this.holdMs * 2);
+      }
+      return;
+    }
+    if (this.target === POWER_SAVING_FPS && fps > POWER_SAVING_FPS * 1.2) {
+      // The cap is gone: aim for the display's rate again.
+      this.target = this.refresh.hz;
+      this.trialDone = false;
+      this.set(this.cap, now);
+      return;
+    }
     if (fps < slowBelow(this.target)) {
       this.steadySince = 0;
       this.slowSince ||= now;
       if (now - this.slowSince <= 1500) return;
       const floor = this.floor();
+      if (at30(rawFps) && !this.trialDone && this.target > POWER_SAVING_FPS && this.ratio > floor + 1e-3) {
+        this.trial = { from: this.ratio, until: now + 2500 };
+        this.trialDone = true;
+        this.set(floor, now);
+        return;
+      }
       if (this.ratio > floor + 1e-3) {
         this.set(Math.max(floor, +(this.ratio - 0.15).toFixed(3)), now);
         this.holdUntil = now + this.holdMs;
@@ -197,7 +239,7 @@ export class AdaptiveResolution {
     if (now - this.steadySince <= 8000) return;
     if (this.ratio < this.cap - 1e-3 && now > this.holdUntil) {
       this.set(Math.min(this.cap, this.ratio + 0.1), now);
-    } else if (this.target < this.refresh.hz && this.ratio >= this.cap - 1e-3 && now > this.highHoldUntil) {
+    } else if (this.cappedAt60 && this.ratio >= this.cap - 1e-3 && now > this.highHoldUntil) {
       // Sharp and comfortably at 60 for a while: try the display rate again.
       this.target = this.refresh.hz;
       this.set(this.cap, now);

@@ -115,6 +115,8 @@ for (const [venue, url] of Object.entries(VENUES)) {
       expect(overview.colours).toBeGreaterThan(30);
       expect(overview.green).toBeGreaterThan(0.02);
       await snap(page, 'overview');
+      // Everything scrolls inside the panel: a page bigger than the screen can slide out of place on a phone.
+      expect(await page.evaluate(() => [document.documentElement.scrollWidth - innerWidth, document.documentElement.scrollHeight - innerHeight])).toEqual([0, 0]);
 
       // Phones and phone-sized windows start on Low; a desktop window this size on High.
       const phone = (page.viewportSize()?.width ?? 1280) < 820;

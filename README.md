@@ -57,7 +57,7 @@ A seat can be linked directly: `http://localhost:5173/#S-214-R12-N07` opens that
 | Open a seat view | click a seat | tap a seat |
 | Look around (seat view) | drag, or <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>; <kbd>R</kbd> recentres | drag |
 | Look at the nearest part of the pitch (default) or the centre spot | Centre spot button or <kbd>C</kbd> | Centre spot button |
-| Field of view (60–100°) | slider, wheel, <kbd>+</kbd> / <kbd>−</kbd> | slider |
+| Field of view (60–100°) | slider, wheel, <kbd>+</kbd> / <kbd>−</kbd> | slider or pinch |
 | Adjacent seat | <kbd>←</kbd> <kbd>→</kbd> seat, <kbd>↑</kbd> <kbd>↓</kbd> row behind / in front | on-screen arrows |
 | Back to overview | <kbd>Esc</kbd> or the Back button | Back button |
 
@@ -318,6 +318,7 @@ The renderer only reads `public/data/*.json`, so a real venue is a data swap, no
 - Adaptive resolution (same file) aims for the display's refresh rate, found from the gaps between animation frames. When the frame rate stays below it (below 58 fps at 60 Hz, about 3% under on faster displays), it lowers the pixel ratio a step at a time:
   - at 60 Hz, down to 0.7× on ordinary windows, or to about 1080p-equivalent sharpness on very large ones
   - above 60 Hz, only down to 85%. If the display rate is still out of reach, it aims for 60 fps at full resolution instead, and tries the display rate again later, waiting longer each time
+  - at a steady 30 fps, which may be a browser saving power (an iPhone in Low Power Mode), it tries the lowest resolution for about 2.5 s; if that gains nothing, it goes back to full resolution and aims for 30
 
   It raises the resolution again once things are steady. The fps readout shows "· NN% res" while resolution is lowered, and "· 60 fps target (display 144 Hz)" while it has settled for 60.
 - Measured on an Intel Iris Xe, on High:

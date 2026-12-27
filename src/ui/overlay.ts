@@ -3,11 +3,17 @@ import type { Actions } from '../state/actions';
 import type { AppState, AppStore, Mode } from '../state/store';
 import { escapeHtml, seatNumbers } from './labels';
 
-const HINTS: Record<Mode, string> = {
-  orbit: 'Click a section to zoom in',
-  section: 'Click a seat to see its view',
-  seat: 'Drag to look around · arrow keys change seat',
-};
+const HINTS: Record<Mode, string> = matchMedia('(pointer: coarse)').matches
+  ? {
+      orbit: 'Tap a section to zoom in',
+      section: 'Tap a seat to see its view',
+      seat: 'Drag to look around · pinch to zoom',
+    }
+  : {
+      orbit: 'Click a section to zoom in',
+      section: 'Click a seat to see its view',
+      seat: 'Drag to look around · arrow keys change seat',
+    };
 
 /** Controls drawn over the 3D view: back button, seat-view toolbar and a context hint. */
 export function mountOverlay(root: HTMLElement, stadium: Stadium, store: AppStore, actions: Actions): void {
